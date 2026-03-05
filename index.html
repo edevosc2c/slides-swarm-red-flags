@@ -43,7 +43,7 @@
 
         .reveal .slides>section,
         .reveal .slides>section>section {
-            padding: 20px 50px;
+            padding: 15px 50px;
             box-sizing: border-box;
         }
 
@@ -58,32 +58,33 @@
         }
 
         .reveal h1 {
-            font-size: 1.9em;
+            font-size: 1.7em;
         }
 
         .reveal h2 {
-            font-size: 1.4em;
+            font-size: 1.2em;
         }
 
         .reveal h3 {
-            font-size: 1.05em;
+            font-size: 0.95em;
             color: var(--c2c-orange-light);
         }
 
         .reveal pre {
-            font-size: 0.48em;
+            font-size: 0.44em;
             box-shadow: none;
             background: rgba(0, 0, 0, 0.5);
             border: 1px solid rgba(255, 255, 255, 0.08);
             border-radius: 8px;
             width: 100%;
+            margin: 8px 0;
         }
 
         .reveal pre code {
             font-family: 'JetBrains Mono', monospace;
-            padding: 16px 20px;
-            line-height: 1.5;
-            max-height: 480px;
+            padding: 12px 16px;
+            line-height: 1.4;
+            max-height: 420px;
         }
 
         .reveal code:not(pre code) {
@@ -101,8 +102,8 @@
         }
 
         .reveal li {
-            margin-bottom: 0.4em;
-            line-height: 1.5;
+            margin-bottom: 0.25em;
+            line-height: 1.4;
         }
 
         .reveal li::marker {
@@ -166,14 +167,14 @@
         .two-col {
             display: grid;
             grid-template-columns: 1fr 1fr;
-            gap: 24px;
-            margin-top: 16px;
+            gap: 16px;
+            margin-top: 10px;
         }
 
         .col {
             background: var(--bg-card);
             border-radius: 10px;
-            padding: 18px 20px;
+            padding: 12px 16px;
             border: 1px solid rgba(255, 255, 255, 0.06);
         }
 
@@ -192,11 +193,11 @@
 
         /* Comparison table */
         .reveal table {
-            font-size: 0.62em;
+            font-size: 0.56em;
             border-collapse: separate;
             border-spacing: 0;
             width: 100%;
-            margin: 12px 0;
+            margin: 8px 0;
         }
 
         .reveal table th {
@@ -209,7 +210,7 @@
         }
 
         .reveal table td {
-            padding: 8px 14px;
+            padding: 6px 12px;
             border-bottom: 1px solid rgba(255, 255, 255, 0.06);
             vertical-align: top;
         }
@@ -268,11 +269,11 @@
         }
 
         .small {
-            font-size: 0.7em;
+            font-size: 0.65em;
         }
 
         .xsmall {
-            font-size: 0.6em;
+            font-size: 0.55em;
             color: var(--text-muted);
         }
 
@@ -285,10 +286,10 @@
         blockquote {
             background: rgba(255, 106, 0, 0.06) !important;
             border-left: 3px solid var(--c2c-orange) !important;
-            padding: 12px 18px !important;
+            padding: 8px 14px !important;
             font-style: italic;
-            font-size: 0.85em;
-            margin: 16px 0 !important;
+            font-size: 0.78em;
+            margin: 10px 0 !important;
         }
 
         .counter {
@@ -722,11 +723,283 @@ $ docker service update --rollback georchestra_geoserver
                 </section>
             </section>
 
+            <!-- ========== K8S PLATFORM FEATURES WE LOSE ========== -->
+            <section>
+                <section class="section-title"
+                    data-background-gradient="radial-gradient(circle at 40% 30%, rgba(15,125,194,0.1), transparent 55%)">
+                    <p class="section-number">03</p>
+                    <h2>Kubernetes Platform Features <span class="hl-red">We Lose</span></h2>
+                    <p class="hl-muted" style="font-size:0.8em;">Beyond templating — what the K8s platform gives us that
+                        Swarm doesn't</p>
+                </section>
+
+                <section>
+                    <h3>ArgoCD — GitOps &amp; collaboration</h3>
+                    <ul>
+                        <li><span class="hl-blue">Declarative desired state</span> — Git is the single source of truth,
+                            always in sync</li>
+                        <li><strong>Multi-user collaboration:</strong> multiple team members can push changes to the
+                            same Git repo simultaneously — ArgoCD reconciles automatically</li>
+                        <li><strong>Drift detection:</strong> ArgoCD constantly compares live state vs. Git — alerts on
+                            manual changes</li>
+                        <li><strong>Rollback in one click:</strong> revert to any previous Git commit in the ArgoCD UI
+                        </li>
+                        <li><strong>App-of-apps pattern:</strong> manage all geOrchestra instances from a single ArgoCD
+                            dashboard</li>
+                    </ul>
+                    <p class="small hl-red">With Swarm: no equivalent. Deployments are imperative
+                        (<code>docker stack deploy</code>) — no continuous reconciliation.</p>
+                </section>
+
+                <section>
+                    <h3>Monitoring &amp; observability</h3>
+                    <ul>
+                        <li><span class="hl-blue">Prometheus + Grafana</span> — built into the K8s ecosystem, scrapes
+                            metrics from every pod automatically</li>
+                        <li><strong>ServiceMonitor CRDs:</strong> the Helm chart can ship monitoring configuration
+                            alongside the app</li>
+                        <li><strong>Alerting:</strong> Prometheus alerting rules for GeoServer memory, Elasticsearch
+                            health, database connections…</li>
+                        <li><strong>Log aggregation:</strong> Loki / EFK stack with native K8s integration (pod labels,
+                            namespaces)</li>
+                    </ul>
+                    <p class="small">Docker Swarm has basic <code>docker service logs</code> — <span class="hl-red">no
+                            built-in metrics pipeline, no alerting, no dashboards</span>.</p>
+                </section>
+
+                <section>
+                    <h3>CronJobs</h3>
+                    <p>Kubernetes has a <strong>native CronJob</strong> resource. Our Helm chart uses it:</p>
+                    <pre><code class="language-yaml"># geonetwork/housekeeping/clean-harvester-logs.yaml
+kind: CronJob
+spec:
+  schedule: "0 2 * * *"    # every day at 2am
+  jobTemplate:
+    spec:
+      containers:
+        - name: clean-harvester-logs
+          image: ...
+
+# extra/cronjob-fix-permissions-pvc.yaml
+kind: CronJob
+spec:
+  schedule: "*/5 * * * *"  # every 5 minutes</code></pre>
+                    <p class="small hl-red">Docker Swarm has <strong>no CronJob equivalent</strong>. You'd need an
+                        external cron daemon or a sidecar container with <code>cron</code> inside.</p>
+                </section>
+
+                <section>
+                    <h3>Health checks — liveness, readiness, startup</h3>
+                    <p>Kubernetes provides <strong>3 types</strong> of probes — our Helm chart uses them across
+                        <strong>15+ deployments</strong>:
+                    </p>
+                    <div class="two-col">
+                        <div class="col col-helm">
+                            <h4 style="color:var(--helm-blue);">Kubernetes (Helm chart)</h4>
+                            <pre><code class="language-yaml"># 3 separate probes per container
+livenessProbe:      # restart if dead
+  httpGet:
+    path: /geoserver/web
+    port: 8080
+startupProbe:       # slow start grace
+  httpGet:
+    path: /geoserver/web
+  failureThreshold: 30
+readinessProbe:     # stop routing traffic
+  httpGet:
+    path: /geoserver/web</code></pre>
+                        </div>
+                        <div class="col col-swarm">
+                            <h4 style="color:var(--c2c-orange);">Docker Swarm</h4>
+                            <pre><code class="language-yaml"># 1 generic healthcheck
+healthcheck:
+  test: curl -f http://localhost:8080
+  interval: 30s
+  timeout: 10s
+  retries: 3
+# No readiness concept
+# No startup grace period
+# No traffic routing control</code></pre>
+                        </div>
+                    </div>
+                    <p class="small">K8s probes control <strong>traffic routing</strong> (readiness) and <strong>restart
+                            policy</strong> (liveness) separately. Docker Swarm has only one healthcheck — it either
+                        passes or fails.</p>
+                </section>
+
+                <section>
+                    <h3>Init containers</h3>
+                    <p>Our Helm chart uses <strong>initContainers in 13 deployments</strong> to run setup tasks before
+                        the main app starts:</p>
+                    <pre><code class="language-yaml"># Example: geoserver waits for datadir to be populated
+initContainers:
+  - name: bootstrap-datadir
+    image: georchestra/datadir:latest
+    command: ["rsync", "-av", "/etc/georchestra/", "/mnt/geoserver_datadir/"]
+    volumeMounts:
+      - mountPath: /mnt/geoserver_datadir
+        name: geoserver-datadir</code></pre>
+                    <ul class="small">
+                        <li><span class="hl-blue">K8s:</span> initContainers run <strong>before</strong> the main
+                            container — sequential, guaranteed order</li>
+                        <li><span class="hl-red">Swarm:</span> no initContainer concept — workarounds include entrypoint
+                            scripts or <code>depends_on</code> with <code>condition: service_healthy</code> (limited)
+                        </li>
+                    </ul>
+                </section>
+
+                <section>
+                    <h3>More K8s features without Swarm equivalents</h3>
+                    <ul>
+                        <li>🔒 <strong>RBAC &amp; namespaces:</strong> isolate instances — per-instance access control,
+                            resource quotas, network policies</li>
+                        <li>📈 <strong>Horizontal Pod Autoscaler (HPA):</strong> auto-scale GeoServer replicas based on
+                            CPU/memory — Swarm only has manual <code>replicas: N</code></li>
+                        <li>🔄 <strong>Rolling updates with fine control:</strong> <code>maxUnavailable</code>,
+                            <code>maxSurge</code>, revision history — Swarm updates are all-or-nothing per service
+                        </li>
+                        <li>📦 <strong>ConfigMaps &amp; mutable Secrets:</strong> update configs without redeploying —
+                            Swarm secrets are <em>immutable</em></li>
+                        <li>🌐 <strong>Ingress controllers:</strong> cert-manager, automatic TLS, path-based routing
+                            rules — Swarm needs an external reverse proxy</li>
+                        <li>🔗 <strong>Service mesh (Istio/Linkerd):</strong> mTLS between services, traffic shaping,
+                            canary deployments</li>
+                    </ul>
+                </section>
+
+                <section>
+                    <h3>Existing investment: 25+ Helm charts</h3>
+                    <p>The work already done on the Helm chart represents <strong>significant engineering
+                            effort</strong>:</p>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Metric</th>
+                                <th>Helm chart</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td><strong>Component folders</strong></td>
+                                <td>21 (geoserver, geonetwork, cas, ldap, gateway, mapstore…)</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Template files</strong></td>
+                                <td>57 YAML templates</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Health probes</strong></td>
+                                <td>Liveness + startup in 15+ deployments</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Init containers</strong></td>
+                                <td>13 deployments with init setup</td>
+                            </tr>
+                            <tr>
+                                <td><strong>CronJobs</strong></td>
+                                <td>2 (harvester log cleanup, PVC permissions)</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Secrets management</strong></td>
+                                <td>Database, LDAP, Elasticsearch credentials</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                    <p class="small hl-red">Moving to Swarm means <strong>re-implementing all of this</strong> in a less
+                        capable platform — or losing it entirely.</p>
+                </section>
+            </section>
+
+            <!-- ========== PROJECT STRUCTURE ========== -->
+            <section>
+                <section class="section-title"
+                    data-background-gradient="radial-gradient(circle at 60% 40%, rgba(255,106,0,0.08), transparent 55%)">
+                    <p class="section-number">04</p>
+                    <h2>Project Structure</h2>
+                    <p class="hl-muted" style="font-size:0.8em;">How the code is organized — and why it matters</p>
+                </section>
+
+                <section>
+                    <h3>Helm chart: one folder per component</h3>
+                    <pre><code class="language-text">helm-georchestra/templates/
+├── geoserver/
+│   ├── geoserver-deployment.yaml
+│   ├── geoserver-svc.yaml
+│   ├── geoserver-datadir-pvc.yaml
+│   ├── geoserver-geodata-pvc.yaml
+│   └── geoserver-tiles-pvc.yaml
+├── geowebcache/
+│   ├── geowebcache-deployment.yaml
+│   ├── geowebcache-svc.yaml
+│   └── geowebcache-tiles-pvc.yaml
+├── geonetwork/
+│   ├── geonetwork-deployment.yaml
+│   ├── elasticsearch/
+│   │   ├── es-deployment.yaml
+│   │   └── es-secret.yaml
+│   └── housekeeping/
+│       └── clean-harvester-logs.yaml    ← CronJob
+├── cas/
+├── ldap/
+├── gateway/
+├── mapstore/
+├── ... (21 component folders total)</code></pre>
+                    <p class="small hl-green">Each component is <strong>self-contained</strong>: deployment, service,
+                        PVCs, secrets all in one named folder. Easy to navigate, review, and modify independently.</p>
+                </section>
+
+                <section>
+                    <h3>Docker Swarm: everything in one file</h3>
+                    <pre><code class="language-text">georchestra-docker-swarm/
+├── docker-compose.yml          ← 358 lines, ALL services
+├── envs/
+│   ├── .envs-common
+│   ├── .envs-hosts
+│   ├── .envs-database-georchestra
+│   ├── .envs-database-datafeeder
+│   └── ... (flat list of env files)
+├── config/                     ← shared config directory
+└── secrets/                    ← secret files</code></pre>
+                    <ul class="small">
+                        <li>All services (gateway, geoserver, geonetwork, ldap, cas, mapstore…) are in <strong>one
+                                monolithic file</strong></li>
+                        <li>No clear separation — finding the GeoServer config means scrolling through 358 lines</li>
+                        <li>Env files are <strong>flat</strong> (<code>.envs-database-georchestra</code>) — no
+                            component-level organization</li>
+                    </ul>
+                </section>
+
+                <section>
+                    <h3>Suggestions for the Swarm project</h3>
+                    <p>If we proceed with Docker Swarm, we should improve the structure:</p>
+                    <ul>
+                        <li>🗂️ <strong>Split <code>docker-compose.yml</code></strong> into per-component files:<br>
+                            <code class="small">geoserver/docker-compose.geoserver.yml</code>, <code
+                                class="small">geonetwork/docker-compose.geonetwork.yml</code><br>
+                            <span class="hl-muted small">Use <code>docker compose -f</code> to merge them at deploy
+                                time</span>
+                        </li>
+                        <li>📁 <strong>Organize env files by component:</strong><br>
+                            <code class="small">geoserver/envs/.envs-geoserver</code> instead of flat <code
+                                class="small">envs/.envs-*</code>
+                        </li>
+                        <li>📝 <strong>Add a README per component</strong> documenting what it does and what's
+                            customizable</li>
+                        <li>🏷️ <strong>Use clear naming conventions:</strong> match the Helm chart structure where
+                            possible for familiarity</li>
+                        <li>🔧 <strong>Extract common patterns:</strong> use <code>extension fields</code>
+                            (<code>x-</code>) in Compose for shared config (healthchecks, deploy labels)</li>
+                    </ul>
+                    <p class="small">This won't give us templating, but at least makes the project <strong>navigable and
+                            maintainable</strong>.</p>
+                </section>
+            </section>
+
             <!-- ========== DOCKER SWARM SPECIFIC ========== -->
             <section>
                 <section class="section-title"
                     data-background-gradient="radial-gradient(circle at 50% 50%, rgba(234,179,8,0.08), transparent 50%)">
-                    <p class="section-number">03</p>
+                    <p class="section-number">05</p>
                     <h2>Docker Swarm Specific Pitfalls</h2>
                 </section>
 
@@ -767,7 +1040,7 @@ docker service update \
             <section>
                 <section class="section-title"
                     data-background-gradient="radial-gradient(circle at 70% 40%, rgba(34,197,94,0.08), transparent 50%)">
-                    <p class="section-number">04</p>
+                    <p class="section-number">06</p>
                     <h2>What We <span class="hl-green">Gain</span></h2>
                     <p class="hl-muted" style="font-size:0.8em;">Being honest about the upsides</p>
                 </section>
@@ -822,7 +1095,7 @@ volumeMounts:
             <section>
                 <section class="section-title"
                     data-background-gradient="radial-gradient(circle at 50% 50%, rgba(255,106,0,0.06), transparent 50%)">
-                    <p class="section-number">05</p>
+                    <p class="section-number">07</p>
                     <h2>Full Comparison</h2>
                 </section>
 
@@ -891,7 +1164,7 @@ volumeMounts:
             <section>
                 <section class="section-title"
                     data-background-gradient="radial-gradient(circle at 30% 60%, rgba(255,106,0,0.08), transparent 50%)">
-                    <p class="section-number">06</p>
+                    <p class="section-number">08</p>
                     <h2>Key Takeaways</h2>
                 </section>
 
@@ -980,8 +1253,8 @@ volumeMounts:
             hash: true,
             slideNumber: 'c/t',
             width: 1280,
-            height: 720,
-            margin: 0.04,
+            height: 800,
+            margin: 0.02,
             center: false,
             transition: 'slide',
             transitionSpeed: 'default',
