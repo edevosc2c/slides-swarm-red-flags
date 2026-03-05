@@ -320,6 +320,18 @@
         .fragment.highlight-current-blue.visible {
             color: var(--helm-blue);
         }
+
+        .chart-tag {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.55em;
+            font-weight: 500;
+            padding: 4px 10px;
+            border-radius: 5px;
+            background: rgba(255, 106, 0, 0.08);
+            border: 1px solid rgba(255, 106, 0, 0.25);
+            color: var(--c2c-orange-light);
+            white-space: nowrap;
+        }
     </style>
 </head>
 
@@ -360,9 +372,6 @@
                                 merge</strong>.</span>
                     </li>
                 </ul>
-                <p class="small" style="margin-top:12px;"><span class="hl-muted"><strong>Note:</strong> we maintain
-                        <em>both</em> repos — so we know every upstream change. The question is how efficiently we
-                        propagate those changes to each instance.</span></p>
                 <p class="small" style="margin-top:8px;"><strong>This presentation:</strong> an honest look at what
                     features we <span class="hl-red">lose</span>, what we <span class="hl-green">gain</span>, and the
                     concrete
@@ -429,7 +438,7 @@ services:
       resources:
         limits:
           memory: "4g"                          # ← changed
-  # cas: removed entirely                       # ← structural change
+  # database: removed entirely                  # ← structural change
   gateway:
     env_file:
       - ./envs/.envs-common                     # ← must also edit these files</code></pre>
@@ -576,7 +585,8 @@ helm upgrade georchestra helm-georchestra/ \
                         Instance B, Instance C…):</p>
                     <ol class="small" style="line-height: 1.8;">
                         <li>Open <strong>Meld</strong> (or run <code>git merge</code>) against upstream
-                            <code>docker-compose.yml</code></li>
+                            <code>docker-compose.yml</code>
+                        </li>
                         <li>For <strong>each changed line</strong>, decide: <span class="hl-green">accept</span> / <span
                                 class="hl-red">reject</span> / adapt</li>
                         <li>Inspect every file in <code>envs/</code> for <strong>new or modified variables</strong></li>
@@ -629,16 +639,30 @@ $ helm rollback georchestra 2
 
                 <section>
                     <h3>Swarm: per-service, manual</h3>
-                    <pre><code class="language-bash"># Swarm: rollback is per-service only
-$ docker service update --rollback georchestra_geoserver
-# But what about the 14 other services that were updated together?
-# Each must be rolled back individually.
-
-# And secrets are IMMUTABLE in Swarm:
-# If you changed a secret, you created a NEW secret name.
-# Rolling back means rewiring the service to the OLD secret name.</code></pre>
-                    <p class="small"><code>docker stack deploy</code> is <strong>not transactional</strong>: service A
-                        may update while service B fails → <span class="hl-red">mixed-version stack</span>.</p>
+                    <div class="two-col" style="margin-top: 12px;">
+                        <div class="col col-swarm">
+                            <h4 style="color:var(--c2c-orange);">The only rollback command</h4>
+                            <pre><code class="language-bash">$ docker service update \
+    --rollback \
+    georchestra_geoserver</code></pre>
+                            <p class="small hl-muted">One service at a time.</p>
+                        </div>
+                        <div class="col" style="border-top: 3px solid var(--red);">
+                            <h4 style="color:var(--red);">The problems</h4>
+                            <ul class="small" style="line-height: 1.8;">
+                                <li>geOrchestra has <strong>15+ services</strong> — each rolled back
+                                    <em>individually</em>
+                                </li>
+                                <li><code>docker stack deploy</code> is <strong>not transactional</strong>: service A
+                                    may upgrade while service B fails → <span class="hl-red">mixed-version stack</span>
+                                </li>
+                                <li>Swarm <strong>secrets are immutable</strong> — updating one means creating a new
+                                    secret name and rewiring all services that reference it</li>
+                                <li>Rolling back a secret change means <span class="hl-red">manually rewiring the old
+                                        name back</span></li>
+                            </ul>
+                        </div>
+                    </div>
                 </section>
             </section>
 
@@ -683,9 +707,11 @@ $ docker service update --rollback georchestra_geoserver
                                 <td class="hl-red">Very high — exponential merge work</td>
                             </tr>
                             <tr>
-                                <td><strong>"What changed for Instance X?"</strong></td>
-                                <td><code>diff values-a.yaml values-b.yaml</code></td>
-                                <td>Full repo diff — signal buried in noise</td>
+                                <td><strong>"What does Instance X customise vs upstream?"</strong></td>
+                                <td><code>cat values-instanceA.yaml</code><br><span class="hl-muted">Only the overrides,
+                                        nothing else.</span></td>
+                                <td><code>git diff upstream/main</code> on the full fork<br><span
+                                        class="hl-muted">Customisations buried in structural noise</span></td>
                             </tr>
                         </tbody>
                     </table>
@@ -858,59 +884,53 @@ initContainers:
                     <ul class="small">
                         <li>🔒 <strong>RBAC & namespaces:</strong> isolate instances — per-instance access control,
                             resource quotas, network policies</li>
-                        <li>📈 <strong>HPA (auto-scaling):</strong> auto-scale GeoServer replicas on CPU/memory — Swarm
-                            only has manual <code>replicas: N</code></li>
                         <li>🔄 <strong>Rolling updates:</strong> <code>maxUnavailable</code>, <code>maxSurge</code>,
                             revision history — Swarm is all-or-nothing per service</li>
                         <li>📦 <strong>ConfigMaps & mutable Secrets:</strong> update configs without redeploying — Swarm
                             secrets are <em>immutable</em></li>
                         <li>🌐 <strong>Ingress controllers:</strong> cert-manager, automatic TLS, path-based routing —
                             Swarm needs an external reverse proxy</li>
-                        <li>🔗 <strong>Service mesh:</strong> mTLS between services, traffic shaping, canary deployments
-                        </li>
                     </ul>
                 </section>
 
                 <section>
-                    <h3>Existing investment: 25+ Helm charts</h3>
-                    <p>The work already done on the Helm chart represents <strong>significant engineering
-                            effort</strong>:</p>
-                    <table>
-                        <thead>
-                            <tr>
-                                <th>Metric</th>
-                                <th>Helm chart</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr>
-                                <td><strong>Component folders</strong></td>
-                                <td>21 (geoserver, geonetwork, cas, ldap, gateway, mapstore…)</td>
-                            </tr>
-                            <tr>
-                                <td><strong>Template files</strong></td>
-                                <td>57 YAML templates</td>
-                            </tr>
-                            <tr>
-                                <td><strong>Health probes</strong></td>
-                                <td>Liveness + startup in 15+ deployments</td>
-                            </tr>
-                            <tr>
-                                <td><strong>Init containers</strong></td>
-                                <td>13 deployments with init setup</td>
-                            </tr>
-                            <tr>
-                                <td><strong>CronJobs</strong></td>
-                                <td>2 (harvester log cleanup, PVC permissions)</td>
-                            </tr>
-                            <tr>
-                                <td><strong>Secrets management</strong></td>
-                                <td>Database, LDAP, Elasticsearch credentials</td>
-                            </tr>
-                        </tbody>
-                    </table>
-                    <p class="small hl-red">Moving to Swarm means <strong>re-implementing all of this</strong> in a less
-                        capable platform — or losing it entirely.</p>
+                    <h3>We already built Helm charts for all of these</h3>
+                    <p class="small hl-muted" style="margin-bottom: 10px;">Each of these components already has a
+                        production-ready Helm chart — that's <strong>significant engineering effort</strong> we'd be
+                        walking away from.</p>
+                    <div style="display:flex; flex-wrap:wrap; gap:8px; align-content:flex-start;">
+                        <span class="chart-tag">acceptance-tests</span>
+                        <span class="chart-tag">apache-mod-mellon</span>
+                        <span class="chart-tag">apache-nas</span>
+                        <span class="chart-tag">airflow</span>
+                        <span class="chart-tag">cadastrapp</span>
+                        <span class="chart-tag">datadirsync</span>
+                        <span class="chart-tag">datahub</span>
+                        <span class="chart-tag">datakern</span>
+                        <span class="chart-tag">datagrandest-chatbot</span>
+                        <span class="chart-tag">gaia</span>
+                        <span class="chart-tag">geocontrib</span>
+                        <span class="chart-tag">georchestra</span>
+                        <span class="chart-tag">georchestra-backup-ldap</span>
+                        <span class="chart-tag">geoserver-datadir-sync</span>
+                        <span class="chart-tag">geoserver-lb</span>
+                        <span class="chart-tag">gn-tools-pipelines</span>
+                        <span class="chart-tag">grafana-reporter</span>
+                        <span class="chart-tag">maelstro</span>
+                        <span class="chart-tag">metadata-editor</span>
+                        <span class="chart-tag">mviewer</span>
+                        <span class="chart-tag">mviewerstudio</span>
+                        <span class="chart-tag">opendata-ogc-features</span>
+                        <span class="chart-tag">pgbouncer</span>
+                        <span class="chart-tag">rclone</span>
+                        <span class="chart-tag">sdi-consistence-check</span>
+                        <span class="chart-tag">sftp</span>
+                        <span class="chart-tag">superset</span>
+                        <span class="chart-tag">vrt-bot</span>
+                        <span class="chart-tag">wireproxy</span>
+                    </div>
+                    <p class="small hl-red" style="margin-top:12px;">Moving to Swarm means <strong>abandoning this
+                            investment</strong> — or maintaining two parallel stacks.</p>
                 </section>
             </section>
 
@@ -1172,9 +1192,6 @@ volumeMounts:
                     <ul>
                         <li><span class="hl-green">✓</span> <strong>Few instances</strong> (≤ 3 forks) with infrequent
                             upstream changes</li>
-                        <li><span class="hl-green">✓</span> Instances need <strong>deep structural changes</strong> that
-                            templates can't express</li>
-                        <li><span class="hl-green">✓</span> Team doesn't have Kubernetes expertise</li>
                         <li><span class="hl-green">✓</span> Infrastructure budget is limited (no K8s cluster)</li>
                     </ul>
                 </section>
@@ -1232,10 +1249,212 @@ volumeMounts:
                 </section>
             </section>
 
+            <!-- ========== DOCKER COMPOSE TEMPLATING ========== -->
+            <section>
+                <section class="section-title"
+                    data-background-gradient="radial-gradient(circle at 60% 40%, rgba(36,150,237,0.1), transparent 55%)">
+                    <p class="section-number">06</p>
+                    <h2>Could we do <span class="hl-orange">Templating</span> in Docker Compose?</h2>
+                    <p class="hl-muted" style="font-size:0.8em;">Helm isn't magic — but replicating it on Swarm requires
+                        stitching together many imperfect alternatives</p>
+                </section>
+
+                <section>
+                    <h3>The options — from native to external</h3>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>#</th>
+                                <th>Mechanism</th>
+                                <th>Native?</th>
+                                <th>Supports logic?</th>
+                                <th>Scales to N forks?</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td>1</td>
+                                <td>Environment variable interpolation</td>
+                                <td class="hl-green">✓ Yes</td>
+                                <td class="hl-red">✗ Values only</td>
+                                <td class="hl-orange">Partial</td>
+                            </tr>
+                            <tr>
+                                <td>2</td>
+                                <td>YAML anchors &amp; extension fields</td>
+                                <td class="hl-green">✓ Yes</td>
+                                <td class="hl-red">✗ Copy-paste only</td>
+                                <td class="hl-red">✗ Same file only</td>
+                            </tr>
+                            <tr>
+                                <td>3</td>
+                                <td><code>include</code> block</td>
+                                <td class="hl-orange">Compose v2.20+</td>
+                                <td class="hl-red">✗ No</td>
+                                <td class="hl-orange">Modular, not parametric</td>
+                            </tr>
+                            <tr>
+                                <td>4</td>
+                                <td>File overrides / merging</td>
+                                <td class="hl-green">✓ Yes</td>
+                                <td class="hl-red">✗ No</td>
+                                <td class="hl-orange">Partial</td>
+                            </tr>
+                            <tr>
+                                <td>5</td>
+                                <td>External tools (envsubst, Gomplate, ytt…)</td>
+                                <td class="hl-red">✗ External dep</td>
+                                <td class="hl-green">✓ Full logic</td>
+                                <td class="hl-green">✓ Yes</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </section>
+
+                <section>
+                    <h3>1 · Environment variables <span class="badge badge-warn">native</span></h3>
+                    <pre><code class="language-yaml">services:
+  geoserver:
+    image: georchestra/geoserver:${GEOSERVER_TAG:-latest}
+    deploy:
+      resources:
+        limits:
+          memory: ${GEOSERVER_MEMORY:-2g}</code></pre>
+                    <div class="two-col" style="margin-top:10px;">
+                        <div class="col">
+                            <p class="small hl-green">✓ Zero extra tooling<br>✓ Works natively with <code>.env</code>
+                                files</p>
+                        </div>
+                        <div class="col">
+                            <p class="small hl-red">✗ Values only — no conditionals, no loops<br>✗ Can't enable/disable
+                                entire services<br>✗ Variable sprawl across many <code>.env</code> files</p>
+                        </div>
+                    </div>
+                </section>
+
+                <section>
+                    <h3>2 · YAML anchors <span class="badge badge-warn">native</span></h3>
+                    <pre><code class="language-yaml">x-java-defaults: &amp;java-defaults
+  restart: always
+  volumes:
+    - ./config:/etc/georchestra
+
+services:
+  geoserver:
+    image: georchestra/geoserver:latest
+    &lt;&lt;: *java-defaults        # injects the block above
+  console:
+    image: georchestra/console:latest
+    &lt;&lt;: *java-defaults</code></pre>
+                    <p class="small hl-red" style="margin-top:10px;">✗ Reduces repetition <em>within</em> a single file
+                        — does not help at all with per-instance variation across forks.</p>
+                </section>
+
+                <section>
+                    <h3>3 · <code>include</code> &amp; 4 · Overrides <span class="badge badge-warn">native</span></h3>
+                    <div class="two-col">
+                        <div class="col">
+                            <h4 style="color:var(--c2c-orange-light);">include (modular files)</h4>
+                            <pre><code class="language-yaml">include:
+  - ./base/database.yml
+  - ./base/ldap.yml
+services:
+  geoserver:
+    image: georchestra/geoserver:${TAG}</code></pre>
+                            <p class="small hl-muted">Splits one big file. No parameterisation.</p>
+                        </div>
+                        <div class="col">
+                            <h4 style="color:var(--c2c-orange-light);">Overrides (env layering)</h4>
+                            <pre><code class="language-bash">docker compose \
+  -f docker-compose.base.yml \
+  -f docker-compose.instanceA.yml \
+  up -d</code></pre>
+                            <p class="small hl-muted">Closest to <code>values.yaml</code> — but no type-checking, no
+                                schema, no rendering preview.</p>
+                        </div>
+                    </div>
+                </section>
+
+                <section>
+                    <h3>5 · External templating tools <span class="badge badge-lose">not native</span></h3>
+                    <div class="two-col">
+                        <div class="col col-helm">
+                            <h4 style="color:var(--helm-blue);">What you gain</h4>
+                            <ul class="small" style="line-height:1.8;">
+                                <li><strong>envsubst</strong> — simple variable substitution</li>
+                                <li><strong>Gomplate / Jinja2</strong> — full <code>if/else</code>, loops</li>
+                                <li><strong>ytt</strong> — YAML-aware templating (not text substitution)</li>
+                                <li><a href="https://github.com/sam-ruff/composer-rust"
+                                        style="color:var(--c2c-orange-light);">composer-rust</a> — Helm-like for Compose
+                                </li>
+                            </ul>
+                        </div>
+                        <div class="col col-swarm">
+                            <h4 style="color:var(--c2c-orange);">What you still don't get</h4>
+                            <ul class="small" style="line-height:1.8;">
+                                <li>No release history or rollback semantics</li>
+                                <li>No <code>helm diff</code> / dry-run</li>
+                                <li>No schema validation of values</li>
+                                <li>No standard: every team rolls their own pipeline</li>
+                            </ul>
+                        </div>
+                    </div>
+                    <blockquote style="margin-top:10px;">
+                        <strong>composer-rust</strong>: 5 contributors vs Helm's <strong>815 contributors</strong> —
+                        vastly less battle-tested.
+                    </blockquote>
+                </section>
+
+                <section>
+                    <h3>Compose templating vs Helm — summary</h3>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Feature</th>
+                                <th style="color:var(--helm-blue);">Helm</th>
+                                <th style="color:var(--c2c-orange);">Docker Compose (best case)</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td>Per-instance overrides</td>
+                                <td class="hl-green">✓ <code>values.yaml</code></td>
+                                <td class="hl-orange">Partial — env vars + override files</td>
+                            </tr>
+                            <tr>
+                                <td>Conditional logic (enable/disable service)</td>
+                                <td class="hl-green">✓ Native Go templates</td>
+                                <td class="hl-red">✗ External tool required</td>
+                            </tr>
+                            <tr>
+                                <td>Schema / type validation of values</td>
+                                <td class="hl-green">✓ <code>values.schema.json</code></td>
+                                <td class="hl-red">✗ None</td>
+                            </tr>
+                            <tr>
+                                <td>Dry-run / diff before applying</td>
+                                <td class="hl-green">✓ <code>helm diff</code></td>
+                                <td class="hl-red">✗ None</td>
+                            </tr>
+                            <tr>
+                                <td>Rollback to previous revision</td>
+                                <td class="hl-green">✓ <code>helm rollback</code></td>
+                                <td class="hl-red">✗ Manual git revert + redeploy</td>
+                            </tr>
+                            <tr>
+                                <td>Community &amp; ecosystem</td>
+                                <td class="hl-green">✓ 815 contributors, CNCF-hosted</td>
+                                <td class="hl-red">composer-rust: 5 contributors</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </section>
+            </section>
+
             <!-- ========== QUESTIONS ========== -->
             <section class="section-title"
                 data-background-gradient="radial-gradient(circle at 50% 50%, rgba(255,106,0,0.1), transparent 60%)">
-                <h2>Questions & Discussion</h2>
+                <h2>Questions &amp; Discussion</h2>
                 <p class="hl-muted" style="font-size:0.9em;">How many instances do we expect?<br>How often do we update
                     upstream?<br>Can we afford the operational overhead?</p>
             </section>
