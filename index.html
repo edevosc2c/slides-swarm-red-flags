@@ -378,6 +378,63 @@
                     trade-offs with real geOrchestra examples.</p>
             </section>
 
+            <!-- ========== AGENDA ========== -->
+            <section>
+                <h2>Agenda</h2>
+                <table style="font-size:0.72em; border-collapse:collapse; width:100%;">
+                    <tbody>
+                        <tr>
+                            <td style="width:2.5em;color:var(--c2c-orange);font-weight:700;padding:5px 12px 5px 0;">01
+                            </td>
+                            <td style="padding:5px 0;"><strong>How each approach works</strong> <span class="hl-muted">—
+                                    Helm templating vs. Docker Compose fork + Meld</span></td>
+                        </tr>
+                        <tr>
+                            <td
+                                style="color:var(--c2c-orange);font-weight:700;padding:5px 12px 5px 0;vertical-align:top;">
+                                02</td>
+                            <td style="padding:5px 0;"><strong>What we lose</strong> <span class="hl-muted">— Templating
+                                    &amp; clean overrides · Painless upstream syncs · Stack-level rollbacks ·
+                                    Multi-instance scalability · CI/CD &amp; GitOps</span></td>
+                        </tr>
+                        <tr>
+                            <td style="color:var(--c2c-orange);font-weight:700;padding:5px 12px 5px 0;">03</td>
+                            <td style="padding:5px 0;"><strong>Kubernetes platform features we lose</strong> <span
+                                    class="hl-muted">— ArgoCD, monitoring, CronJobs, Ingress…</span></td>
+                        </tr>
+                        <tr>
+                            <td style="color:var(--c2c-orange);font-weight:700;padding:5px 12px 5px 0;">04</td>
+                            <td style="padding:5px 0;"><strong>Project structure</strong> <span class="hl-muted">— Helm
+                                    components vs. monolithic Compose file</span></td>
+                        </tr>
+                        <tr>
+                            <td style="color:var(--c2c-orange);font-weight:700;padding:5px 12px 5px 0;">05</td>
+                            <td style="padding:5px 0;"><strong>Docker Swarm specific pitfalls</strong> <span
+                                    class="hl-muted">— Immutable secrets, non-transactional deploys</span></td>
+                        </tr>
+                        <tr>
+                            <td style="color:var(--c2c-orange);font-weight:700;padding:5px 12px 5px 0;">06</td>
+                            <td style="padding:5px 0;"><strong>What we gain</strong> <span class="hl-muted">—
+                                    Simplicity, readability, lower barrier to entry</span></td>
+                        </tr>
+                        <tr>
+                            <td style="color:var(--c2c-orange);font-weight:700;padding:5px 12px 5px 0;">07</td>
+                            <td style="padding:5px 0;"><strong>Full comparison table</strong></td>
+                        </tr>
+                        <tr>
+                            <td style="color:var(--c2c-orange);font-weight:700;padding:5px 12px 5px 0;">08</td>
+                            <td style="padding:5px 0;"><strong>Key takeaways</strong> <span class="hl-muted">— When
+                                    Swarm works, when it becomes painful</span></td>
+                        </tr>
+                        <tr>
+                            <td style="color:var(--c2c-orange);font-weight:700;padding:5px 12px 5px 0;">09</td>
+                            <td style="padding:5px 0;"><strong>Could we template Docker Compose?</strong> <span
+                                    class="hl-muted">— Native options vs. external tools vs. Helm</span></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </section>
+
             <!-- ========== HOW EACH WORKS ========== -->
             <section>
                 <section class="section-title"
@@ -1253,7 +1310,7 @@ volumeMounts:
             <section>
                 <section class="section-title"
                     data-background-gradient="radial-gradient(circle at 60% 40%, rgba(36,150,237,0.1), transparent 55%)">
-                    <p class="section-number">06</p>
+                    <p class="section-number">09</p>
                     <h2>Could we do <span class="hl-orange">Templating</span> in Docker Compose?</h2>
                     <p class="hl-muted" style="font-size:0.8em;">Helm isn't magic — but replicating it on Swarm requires
                         stitching together many imperfect alternatives</p>
