@@ -1,0 +1,1546 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chart Helm → Docker Swarm : Ce Que Nous Perdons</title>
+    <!-- Reveal.js CSS -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/reveal.js/4.6.1/reset.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/reveal.js/4.6.1/reveal.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/reveal.js/4.6.1/theme/black.min.css">
+    <!-- Highlight.js for code syntax -->
+    <link rel="stylesheet"
+        href="https://cdnjs.cloudflare.com/ajax/libs/reveal.js/4.6.1/plugin/highlight/monokai.min.css">
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+        rel="stylesheet">
+    <style>
+        :root {
+            --c2c-orange: #ff6a00;
+            --c2c-orange-light: #ff9d4d;
+            --helm-blue: #0f7dc2;
+            --swarm-teal: #2496ed;
+            --bg-dark: #0b0e17;
+            --bg-card: rgba(255, 255, 255, 0.04);
+            --green: #22c55e;
+            --red: #ef4444;
+            --yellow: #eab308;
+            --text-muted: #94a3b8;
+        }
+
+        .reveal {
+            font-family: 'Inter', sans-serif;
+            font-weight: 300;
+        }
+
+        .reveal .slides {
+            text-align: left;
+        }
+
+        .reveal .slides>section,
+        .reveal .slides>section>section {
+            padding: 15px 50px;
+            box-sizing: border-box;
+        }
+
+        .reveal h1,
+        .reveal h2,
+        .reveal h3,
+        .reveal h4 {
+            text-transform: none;
+            font-family: 'Inter', sans-serif;
+            font-weight: 600;
+            letter-spacing: -0.02em;
+        }
+
+        .reveal h1 {
+            font-size: 1.7em;
+        }
+
+        .reveal h2 {
+            font-size: 1.2em;
+        }
+
+        .reveal h3 {
+            font-size: 0.95em;
+            color: var(--c2c-orange-light);
+        }
+
+        .reveal pre {
+            font-size: 0.44em;
+            box-shadow: none;
+            background: rgba(0, 0, 0, 0.5);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 8px;
+            width: 100%;
+            margin: 8px 0;
+        }
+
+        .reveal pre code {
+            font-family: 'JetBrains Mono', monospace;
+            padding: 12px 16px;
+            line-height: 1.4;
+            max-height: 420px;
+        }
+
+        .reveal code:not(pre code) {
+            font-family: 'JetBrains Mono', monospace;
+            background: rgba(255, 106, 0, 0.12);
+            color: var(--c2c-orange-light);
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-size: 0.88em;
+        }
+
+        .reveal ul,
+        .reveal ol {
+            margin-left: 0.6em;
+        }
+
+        .reveal li {
+            margin-bottom: 0.25em;
+            line-height: 1.4;
+        }
+
+        .reveal li::marker {
+            color: var(--c2c-orange);
+        }
+
+        .badge {
+            display: inline-block;
+            padding: 3px 12px;
+            border-radius: 20px;
+            font-size: 0.6em;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            vertical-align: middle;
+            margin-left: 8px;
+        }
+
+        .badge-lose {
+            background: rgba(239, 68, 68, 0.2);
+            color: var(--red);
+            border: 1px solid rgba(239, 68, 68, 0.3);
+        }
+
+        .badge-gain {
+            background: rgba(34, 197, 94, 0.2);
+            color: var(--green);
+            border: 1px solid rgba(34, 197, 94, 0.3);
+        }
+
+        .badge-warn {
+            background: rgba(234, 179, 8, 0.2);
+            color: var(--yellow);
+            border: 1px solid rgba(234, 179, 8, 0.3);
+        }
+
+        .hl-green {
+            color: var(--green);
+            font-weight: 500;
+        }
+
+        .hl-red {
+            color: var(--red);
+            font-weight: 500;
+        }
+
+        .hl-orange {
+            color: var(--c2c-orange-light);
+            font-weight: 500;
+        }
+
+        .hl-blue {
+            color: var(--helm-blue);
+            font-weight: 500;
+        }
+
+        .hl-muted {
+            color: var(--text-muted);
+        }
+
+        .two-col {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+            margin-top: 10px;
+        }
+
+        .col {
+            background: var(--bg-card);
+            border-radius: 10px;
+            padding: 12px 16px;
+            border: 1px solid rgba(255, 255, 255, 0.06);
+        }
+
+        .col h4 {
+            margin: 0 0 10px 0;
+            font-size: 0.85em;
+        }
+
+        .col-helm {
+            border-top: 3px solid var(--helm-blue);
+        }
+
+        .col-swarm {
+            border-top: 3px solid var(--c2c-orange);
+        }
+
+        /* Comparison table */
+        .reveal table {
+            font-size: 0.56em;
+            border-collapse: separate;
+            border-spacing: 0;
+            width: 100%;
+            margin: 8px 0;
+        }
+
+        .reveal table th {
+            background: rgba(255, 106, 0, 0.12);
+            color: var(--c2c-orange-light);
+            font-weight: 600;
+            padding: 10px 14px;
+            text-align: left;
+            border-bottom: 2px solid rgba(255, 106, 0, 0.25);
+        }
+
+        .reveal table td {
+            padding: 6px 12px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+            vertical-align: top;
+        }
+
+        .reveal table tr:last-child td {
+            border-bottom: none;
+        }
+
+        .title-slide h1 {
+            background: linear-gradient(135deg, var(--c2c-orange), var(--c2c-orange-light));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .title-slide p {
+            color: var(--text-muted);
+        }
+
+        .section-title {
+            text-align: center !important;
+        }
+
+        .section-title h2 {
+            font-size: 1.7em;
+            margin-bottom: 8px;
+        }
+
+        .section-title .section-number {
+            display: inline-block;
+            font-size: 2.5em;
+            font-weight: 700;
+            opacity: 0.15;
+            margin-bottom: -24px;
+        }
+
+        .flow-diagram {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin: 20px 0;
+            font-size: 0.75em;
+            flex-wrap: wrap;
+        }
+
+        .flow-step {
+            background: var(--bg-card);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            padding: 8px 14px;
+            border-radius: 6px;
+        }
+
+        .flow-arrow {
+            color: var(--text-muted);
+            font-size: 1.2em;
+        }
+
+        .small {
+            font-size: 0.65em;
+        }
+
+        .xsmall {
+            font-size: 0.55em;
+            color: var(--text-muted);
+        }
+
+        .icon {
+            font-size: 1.4em;
+            vertical-align: middle;
+            margin-right: 4px;
+        }
+
+        blockquote {
+            background: rgba(255, 106, 0, 0.06) !important;
+            border-left: 3px solid var(--c2c-orange) !important;
+            padding: 8px 14px !important;
+            font-style: italic;
+            font-size: 0.78em;
+            margin: 10px 0 !important;
+        }
+
+        .counter {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            background: var(--c2c-orange);
+            color: white;
+            font-weight: 700;
+            font-size: 0.85em;
+            margin-right: 10px;
+            flex-shrink: 0;
+        }
+
+        .feature-item {
+            display: flex;
+            align-items: flex-start;
+            margin-bottom: 12px;
+        }
+
+        .feature-item p {
+            margin: 0;
+        }
+
+        .fragment.highlight-current-blue.visible {
+            color: var(--helm-blue);
+        }
+
+        .chart-tag {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.55em;
+            font-weight: 500;
+            padding: 4px 10px;
+            border-radius: 5px;
+            background: rgba(255, 106, 0, 0.08);
+            border: 1px solid rgba(255, 106, 0, 0.25);
+            color: var(--c2c-orange-light);
+            white-space: nowrap;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="reveal">
+        <div class="slides">
+
+            <!-- ========== TITLE SLIDE ========== -->
+            <section class="title-slide"
+                data-background-gradient="radial-gradient(circle at 30% 40%, rgba(255,106,0,0.08), transparent 60%)">
+                <div style="text-align:center;">
+                    <p class="small" style="letter-spacing:0.15em; text-transform:uppercase; margin-bottom:4px;">
+                        Infrastructure geOrchestra</p>
+                    <h1>Chart Helm → Docker Swarm</h1>
+                    <h3 style="color:var(--text-muted); font-weight:400; font-size:1em;">Ce que nous perdons — et ce que
+                        nous gagnons
+                    </h3>
+                    <p style="margin-top:40px;">
+                        <span class="xsmall">Templating (<code>values.yaml</code>) vs. Fork + Meld / git merge
+                            (<code>docker-compose.yml</code>)</span>
+                    </p>
+                </div>
+            </section>
+
+            <!-- ========== CONTEXT SLIDE ========== -->
+            <section>
+                <h2>Contexte</h2>
+                <ul>
+                    <li><strong>Aujourd'hui :</strong> nous déployons les instances geOrchestra via un <span
+                            class="hl-blue">chart Helm</span> sur Kubernetes.
+                        <br><span class="hl-muted small">Nous maintenons le chart. Config par instance = un seul fichier
+                            <code>values.yaml</code>.</span>
+                    </li>
+                    <li><strong>Proposition :</strong> remplacer par <span class="hl-orange">Docker Swarm</span> +
+                        <code>docker-compose.yml</code>.
+                        <br><span class="hl-muted small">Nous maintenons le dépôt source. Config par instance = un
+                            <strong>fork</strong> Git de <code>georchestra-docker-swarm</code>. Mises à jour via
+                            <strong>Meld</strong> ou <strong>git merge</strong>.</span>
+                    </li>
+                </ul>
+                <p class="small" style="margin-top:8px;"><strong>Cette présentation :</strong> un regard honnête sur les
+                    fonctionnalités que l'on <span class="hl-red">perd</span>, celles que l'on <span
+                        class="hl-green">gagne</span>, et les compromis concrets avec des exemples réels de geOrchestra.
+                </p>
+            </section>
+
+            <!-- ========== AGENDA ========== -->
+            <section>
+                <h2>Sommaire</h2>
+                <table style="font-size:0.72em; border-collapse:collapse; width:100%;">
+                    <tbody>
+                        <tr>
+                            <td style="width:2.5em;color:var(--c2c-orange);font-weight:700;padding:5px 12px 5px 0;">01
+                            </td>
+                            <td style="padding:5px 0;"><strong>Comment chaque approche fonctionne</strong> <span
+                                    class="hl-muted">— Templating Helm vs. Fork Docker Compose + Meld</span></td>
+                        </tr>
+                        <tr>
+                            <td
+                                style="color:var(--c2c-orange);font-weight:700;padding:5px 12px 5px 0;vertical-align:top;">
+                                02</td>
+                            <td style="padding:5px 0;"><strong>Ce que nous perdons</strong> <span class="hl-muted">—
+                                    Templating &amp; surcharges propres · Synchros upstream indolores · Rollbacks de
+                                    stack · Scalabilité multi-instances · CI/CD &amp; GitOps</span></td>
+                        </tr>
+                        <tr>
+                            <td style="color:var(--c2c-orange);font-weight:700;padding:5px 12px 5px 0;">03</td>
+                            <td style="padding:5px 0;"><strong>Fonctionnalités Kubernetes perdues</strong> <span
+                                    class="hl-muted">— ArgoCD, monitoring, CronJobs, Ingress…</span></td>
+                        </tr>
+                        <tr>
+                            <td style="color:var(--c2c-orange);font-weight:700;padding:5px 12px 5px 0;">04</td>
+                            <td style="padding:5px 0;"><strong>Structure du projet</strong> <span class="hl-muted">—
+                                    Composants Helm vs. Fichier Compose monolithique</span></td>
+                        </tr>
+                        <tr>
+                            <td style="color:var(--c2c-orange);font-weight:700;padding:5px 12px 5px 0;">05</td>
+                            <td style="padding:5px 0;"><strong>Pièges spécifiques à Docker Swarm</strong> <span
+                                    class="hl-muted">— Secrets immuables, déploiements non-transactionnels</span></td>
+                        </tr>
+                        <tr>
+                            <td style="color:var(--c2c-orange);font-weight:700;padding:5px 12px 5px 0;">06</td>
+                            <td style="padding:5px 0;"><strong>Ce que nous gagnons</strong> <span class="hl-muted">—
+                                    Simplicité, lisibilité, barrière à l'entrée plus basse</span></td>
+                        </tr>
+                        <tr>
+                            <td style="color:var(--c2c-orange);font-weight:700;padding:5px 12px 5px 0;">07</td>
+                            <td style="padding:5px 0;"><strong>Tableau de comparaison complet</strong></td>
+                        </tr>
+                        <tr>
+                            <td style="color:var(--c2c-orange);font-weight:700;padding:5px 12px 5px 0;">08</td>
+                            <td style="padding:5px 0;"><strong>Points clés à retenir</strong> <span class="hl-muted">—
+                                    Quand Swarm marche, quand il devient douloureux</span></td>
+                        </tr>
+                        <tr>
+                            <td style="color:var(--c2c-orange);font-weight:700;padding:5px 12px 5px 0;">09</td>
+                            <td style="padding:5px 0;"><strong>Pourrait-on faire du templating avec Docker Compose
+                                    ?</strong> <span class="hl-muted">— Options natives vs. Outils externes vs.
+                                    Helm</span></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </section>
+
+            <!-- ========== HOW EACH WORKS ========== -->
+            <section>
+                <section class="section-title"
+                    data-background-gradient="radial-gradient(circle at 70% 30%, rgba(15,125,194,0.1), transparent 60%)">
+                    <p class="section-number">01</p>
+                    <h2>Comment chaque approche fonctionne</h2>
+                </section>
+
+                <section>
+                    <h3>Chart Helm : Templating</h3>
+                    <div class="flow-diagram">
+                        <div class="flow-step"><strong>Upstream</strong><br>(notre chart + templates)</div>
+                        <span class="flow-arrow">→</span>
+                        <div class="flow-step"><strong>Instance</strong><br><code>values.yaml</code></div>
+                        <span class="flow-arrow">→</span>
+                        <div class="flow-step" style="border-color:var(--green);"><strong>Rendu</strong><br>Manifestes
+                            K8s</div>
+                    </div>
+                    <pre><code class="language-yaml"># Instance A: values.yaml — only what differs
+georchestra:
+  webapps:
+    geoserver:
+      enabled: true
+      image:
+        tag: "24.1"
+      resources:
+        limits:
+          memory: 4Gi
+    cas:
+      enabled: false        # CAS disabled for this instance
+fqdn: "geo.instance-a.fr"
+database:
+  auth:
+    password: "s3cret-a"</code></pre>
+                    <p class="small">Chaque instance <strong>ne déclare que les différences</strong>. Tout le reste
+                        provient des valeurs par défaut du chart.</p>
+                </section>
+
+                <section>
+                    <h3>Docker Swarm : Fork + Meld / git merge</h3>
+                    <div class="flow-diagram">
+                        <div class="flow-step"><strong>Upstream</strong><br>(notre <code>docker-compose.yml</code>)
+                        </div>
+                        <span class="flow-arrow">→</span>
+                        <div class="flow-step"><strong>git fork</strong></div>
+                        <span class="flow-arrow">→</span>
+                        <div class="flow-step"><strong>Fork d'instance</strong><br>copie complète, modifiée</div>
+                        <span class="flow-arrow">→</span>
+                        <div class="flow-step" style="border-color:var(--c2c-orange);"><strong>Meld /
+                                merge</strong><br>synchro manuelle</div>
+                    </div>
+                    <pre><code class="language-yaml"># Instance A: docker-compose.yml — FULL file, edited in-place
+services:
+  geoserver:
+    image: georchestra/geoserver:24.1          # ← changed
+    deploy:
+      resources:
+        limits:
+          memory: "4g"                          # ← changed
+  # database: removed entirely                  # ← structural change
+  gateway:
+    env_file:
+      - ./envs/.envs-common                     # ← must also edit these files</code></pre>
+                    <p class="small">Chaque instance <strong>intègre le fichier entier</strong>. Les modifications sont
+                        mélangées à la structure source (upstream).</p>
+                </section>
+            </section>
+
+            <!-- ========== WHAT WE LOSE ========== -->
+            <section>
+                <section class="section-title"
+                    data-background-gradient="radial-gradient(circle at 30% 60%, rgba(239,68,68,0.08), transparent 50%)">
+                    <p class="section-number">02</p>
+                    <h2>Ce que nous <span class="hl-red">perdons</span></h2>
+                </section>
+            </section>
+
+            <!-- LOSS 1: TEMPLATING -->
+            <section>
+                <section>
+                    <h2><span class="counter">1</span> Templating &amp; Surcharges Propres <span
+                            class="badge badge-lose">Perdu</span></h2>
+                    <p>Helm sépare la <strong>structure</strong> (templates) des <strong>données</strong> (values). Les
+                        personnalisations de chaque instance sont <em>explicites</em>.</p>
+                </section>
+
+                <section>
+                    <h3>Helm : la différence par instance est de 1 ligne</h3>
+                    <div class="two-col">
+                        <div class="col col-helm">
+                            <h4 style="color:var(--helm-blue);">Instance A — values.yaml</h4>
+                            <pre><code class="language-yaml">georchestra:
+  webapps:
+    geoserver:
+      resources:
+        limits:
+          memory: 4Gi</code></pre>
+                        </div>
+                        <div class="col col-helm">
+                            <h4 style="color:var(--helm-blue);">Instance B — values.yaml</h4>
+                            <pre><code class="language-yaml">georchestra:
+  webapps:
+    geoserver:
+      resources:
+        limits:
+          memory: 8Gi</code></pre>
+                        </div>
+                    </div>
+                    <p class="small">Un simple <code>diff</code> entre instances montre <strong>uniquement les
+                            différences réelles</strong>.</p>
+                </section>
+
+                <section>
+                    <h3>Swarm : la différence est noyée dans 358 lignes</h3>
+                    <div class="two-col">
+                        <div class="col col-swarm">
+                            <h4 style="color:var(--c2c-orange);">Instance A — docker-compose.yml</h4>
+                            <pre><code class="language-yaml">  geoserver:
+    image: georchestra/geoserver:latest
+    deploy:
+      resources:
+        limits:
+          cpus: "4"
+          memory: "4g"   # ← changed
+    # ... 300+ lines of structure
+    # identical to upstream</code></pre>
+                        </div>
+                        <div class="col col-swarm">
+                            <h4 style="color:var(--c2c-orange);">Instance B — docker-compose.yml</h4>
+                            <pre><code class="language-yaml">  geoserver:
+    image: georchestra/geoserver:latest
+    deploy:
+      resources:
+        limits:
+          cpus: "4"
+          memory: "8g"   # ← changed
+    # ... 300+ lines of structure
+    # identical to upstream</code></pre>
+                        </div>
+                    </div>
+                    <p class="small">Le <code>diff</code> entre instances est <strong>lourd</strong> — les vrais
+                        changements sont cachés parmi le code structurel redondant.</p>
+                </section>
+
+                <section>
+                    <h3>Exemple concret : activer/désactiver un service</h3>
+                    <div class="two-col">
+                        <div class="col col-helm">
+                            <h4 style="color:var(--helm-blue);">Approche Helm</h4>
+                            <pre><code class="language-yaml"># values.yaml
+georchestra:
+  webapps:
+    cas:
+      enabled: false</code></pre>
+                            <p class="small hl-green">✓ Un seul booléen. Le template gère le reste.</p>
+                        </div>
+                        <div class="col col-swarm">
+                            <h4 style="color:var(--c2c-orange);">Approche fork Swarm</h4>
+                            <pre><code class="language-yaml"># docker-compose.yml
+# Option 1: delete the service block
+# Option 2: set replicas: 0
+  cas:
+    deploy:
+      replicas: 0</code></pre>
+                            <p class="small hl-red">✗ Changement structurel. Rend Meld / git merge plus difficile
+                                lorsque CAS est mis à jour en amont.</p>
+                        </div>
+                    </div>
+                </section>
+            </section>
+
+            <!-- LOSS 2: UPSTREAM SYNC -->
+            <section>
+                <section>
+                    <h2><span class="counter">2</span> Synchros Upstream Indolores <span
+                            class="badge badge-lose">Perdu</span></h2>
+                    <p>Nous faisons évoluer le dépôt upstream : nouveaux services, variables d'env modifiées, montées de
+                        version…<br>
+                        <span class="hl-muted small">Nous connaissons chaque changement — mais nous devons quand même le
+                            propager à chaque fork d'instance.</span>
+                    </p>
+                </section>
+
+                <section>
+                    <h3>Mise à jour Helm : une commande par instance</h3>
+                    <pre><code class="language-bash"># We release chart v2.5.0 with a new change
+# For Instance A:
+helm upgrade georchestra helm-georchestra/ \
+  -f instances/instance-a/values.yaml \
+  --version 2.5.0
+
+# For Instance B:
+helm upgrade georchestra helm-georchestra/ \
+  -f instances/instance-b/values.yaml \
+  --version 2.5.0</code></pre>
+                    <p class="small">Les surcharges d'instance <strong>sont directement intégrées</strong> avec le
+                        nouveau template. Aucune résolution de conflit n'est requise.</p>
+                </section>
+
+                <section>
+                    <h3>Meld / git merge : manuel, par fork</h3>
+                    <p class="small hl-muted" style="margin-bottom: 10px;">Pour <em>chaque</em> fork d'instance
+                        (Instance A, Instance B, Instance C…) :</p>
+                    <ol class="small" style="line-height: 1.8;">
+                        <li>Ouvrir <strong>Meld</strong> (ou lancer <code>git merge</code>) sur le
+                            <code>docker-compose.yml</code> upstream
+                        </li>
+                        <li>Pour <strong>chaque ligne modifiée</strong>, décider : <span
+                                class="hl-green">accepter</span> / <span class="hl-red">rejeter</span> / adapter</li>
+                        <li>Inspecter chaque fichier dans <code>envs/</code> pour <strong>les variables nouvelles ou
+                                modifiées</strong></li>
+                        <li>Inspecter le dossier <code>config/</code> pour <strong>les nouveaux fichiers de
+                                config</strong></li>
+                        <li>Résoudre manuellement <strong><span class="hl-red">tout conflit de fusion</span></strong>
+                        </li>
+                        <li>Tester. Commiter. <span class="hl-muted">→ Passer à l'instance suivante.</span></li>
+                    </ol>
+                    <p class="small hl-red" style="margin-top: 14px;">Avec 5 instances × <code>docker-compose.yml</code>
+                        × fichiers d'env = <strong>des dizaines de sessions de fusion manuelles par changement
+                            upstream</strong>.</p>
+                </section>
+
+                <section>
+                    <h3>Risque concret : variable d'environnement oubliée</h3>
+                    <p>Nous ajoutons une variable <strong>requise</strong> au fichier <code>.envs-elastic</code>
+                        upstream :</p>
+                    <pre><code class="language-bash"># Upstream .envs-elastic (new version)
+ELASTIC_PASSWORD=changeme
+xpack.security.enabled=true       # ← NEW: required for ES 8.x</code></pre>
+                    <ul>
+                        <li class="hl-green"><strong>Helm :</strong> le template l'injecte déjà si Elasticsearch est
+                            activé. Chaque instance l'obtient directement.</li>
+                        <li class="hl-red"><strong>Meld / git merge :</strong> si on rate cette ligne pendant la revue
+                            ou qu'on manque un conflit → GeoNetwork crashe au démarrage avec une erreur ES.
+                        </li>
+                    </ul>
+                </section>
+            </section>
+
+            <!-- LOSS 3: ROLLBACK -->
+            <section>
+                <section>
+                    <h2><span class="counter">3</span> Rollbacks de Stack <span class="badge badge-lose">Perdu</span>
+                    </h2>
+                    <p>Ça casse. À quelle vitesse pouvons-vous rétablir le service ?</p>
+                </section>
+
+                <section>
+                    <h3>Helm : rollback transactionnel</h3>
+                    <pre><code class="language-bash"># Broke the deployment? One command to recover.
+$ helm history georchestra
+REVISION  UPDATED     STATUS      CHART           DESCRIPTION
+1         2025-01-10  superseded  georchestra-2.4 Install complete
+2         2025-02-15  superseded  georchestra-2.5 Upgrade complete
+3         2025-03-01  failed      georchestra-2.6 Upgrade failed
+
+$ helm rollback georchestra 2
+# ↑ Entire stack (gateway + geoserver + geonetwork + database + ldap + ...)
+#   reverts to the exact state of revision 2. One atomic operation.</code></pre>
+                </section>
+
+                <section>
+                    <h3>Swarm : manuel, par service</h3>
+                    <div class="two-col" style="margin-top: 12px;">
+                        <div class="col col-swarm">
+                            <h4 style="color:var(--c2c-orange);">La seule commande de rollback</h4>
+                            <pre><code class="language-bash">$ docker service update \
+    --rollback \
+    georchestra_geoserver</code></pre>
+                            <p class="small hl-muted">Un service à la fois.</p>
+                        </div>
+                        <div class="col" style="border-top: 3px solid var(--red);">
+                            <h4 style="color:var(--red);">Les problèmes</h4>
+                            <ul class="small" style="line-height: 1.8;">
+                                <li>geOrchestra contient <strong>15+ services</strong> — chacun doit être annulé
+                                    <em>individuellement</em>
+                                </li>
+                                <li><code>docker stack deploy</code> n'est <strong>pas transactionnel</strong> : le
+                                    service A peut réussir pendant que B échoue → <span class="hl-red">stack aux
+                                        versions mixtes</span></li>
+                                <li>Les secrets de Swarm <strong>sont immuables</strong> — mettre à jour un secret
+                                    signifie créer un nouveau nom de secret et recâbler tous les services qui le
+                                    référencent</li>
+                                <li>Annuler un changement de secret implique de <span class="hl-red">recâbler
+                                        manuellement l'ancien nom de secret</span></li>
+                            </ul>
+                        </div>
+                    </div>
+                </section>
+            </section>
+
+            <!-- LOSS 4: SCALABILITY -->
+            <section>
+                <section>
+                    <h2><span class="counter">4</span> Scalabilité Multi-Instances <span
+                            class="badge badge-lose">Perdu</span></h2>
+                </section>
+
+                <section>
+                    <h3>Le passage à l'échelle avec les clients</h3>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th></th>
+                                <th style="color:var(--helm-blue);">Helm (templating)</th>
+                                <th style="color:var(--c2c-orange);">Swarm (fork + Meld / merge)</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td><strong>Ajouter une instance</strong></td>
+                                <td>Créer un nouveau <code>values.yaml</code><br><span class="hl-muted">(~50 lignes de
+                                        surcharges)</span></td>
+                                <td>Forker tout le dépôt<br><span class="hl-muted">(10+ fichiers, 500+ lignes)</span>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td><strong>Mise à jour upstream</strong></td>
+                                <td><code>helm upgrade</code> par instance<br><span class="hl-muted">(scripté,
+                                        minutes)</span></td>
+                                <td>Meld / merge par instance<br><span class="hl-muted">(manuel, heures)</span></td>
+                            </tr>
+                            <tr>
+                                <td><strong>Effort pour 3 instances</strong></td>
+                                <td class="hl-green">Faible</td>
+                                <td class="hl-orange">Moyen — gérable</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Effort pour 10 instances</strong></td>
+                                <td class="hl-green">Toujours faible</td>
+                                <td class="hl-red">Très élevé — travail de fusion exponentiel</td>
+                            </tr>
+                            <tr>
+                                <td><strong>"Que personnalise l'Instance X par rapport à l'upstream ?"</strong></td>
+                                <td><code>cat values-instanceA.yaml</code><br><span class="hl-muted">Seules les
+                                        surcharges, rien d'autre.</span></td>
+                                <td><code>git diff upstream/main</code> sur tout le fork<br><span
+                                        class="hl-muted">Surcharges noyées dans le bruit de la structure</span></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </section>
+            </section>
+
+            <!-- LOSS 5: AUTOMATION -->
+            <section>
+                <section>
+                    <h2><span class="counter">5</span> CI/CD &amp; GitOps <span class="badge badge-lose">Perdu</span>
+                    </h2>
+                </section>
+
+                <section>
+                    <h3>Compatibilité automatisation</h3>
+                    <div class="two-col">
+                        <div class="col col-helm">
+                            <h4 style="color: var(--helm-blue);">Helm</h4>
+                            <ul class="small">
+                                <li><code>helm upgrade --wait --atomic</code></li>
+                                <li>Auto-rollback en cas d'échec</li>
+                                <li>Intégration ArgoCD / FluxCD</li>
+                                <li><code>helm diff</code> pour prévisualiser (dry-run)</li>
+                                <li>100% non-interactif</li>
+                            </ul>
+                        </div>
+                        <div class="col col-swarm">
+                            <h4 style="color: var(--c2c-orange);">Meld / git merge + Swarm</h4>
+                            <ul class="small">
+                                <li>Meld = <strong>Outil GUI</strong>, requiert un humain</li>
+                                <li>git merge = conflits nécessitant une résolution manuelle</li>
+                                <li>Pas d'auto-rollback dans <code>docker stack deploy</code></li>
+                                <li>Pas d'intégration GitOps standard</li>
+                                <li><span class="hl-red">L'étape de fusion ne peut pas être automatisée</span></li>
+                            </ul>
+                        </div>
+                    </div>
+                    <blockquote>"Ouvrir Meld" ou "résoudre des conflits git merge" ne peuvent pas s'automatiser dans une
+                        pipeline CI/CD.
+                    </blockquote>
+                </section>
+            </section>
+
+            <!-- ========== K8S PLATFORM FEATURES WE LOSE ========== -->
+            <section>
+                <section class="section-title"
+                    data-background-gradient="radial-gradient(circle at 40% 30%, rgba(15,125,194,0.1), transparent 55%)">
+                    <p class="section-number">03</p>
+                    <h2>Fonctionnalités Plateforme Kubernetes <span class="hl-red">Perdues</span></h2>
+                    <p class="hl-muted" style="font-size:0.8em;">Au-delà du templating — ce que la plateforme K8s nous
+                        offre et que Swarm n'a pas</p>
+                </section>
+
+                <section>
+                    <h3>ArgoCD — GitOps &amp; collaboration</h3>
+                    <ul>
+                        <li><span class="hl-blue">État cible déclaratif</span> — Git est l'unique source de vérité</li>
+                        <li><strong>Collaboration fluide :</strong> plusieurs personnes poussent vers Git — ArgoCD
+                            réconcilie automatiquement</li>
+                        <li><strong>Détection de dérive (Drift) :</strong> alerte sur les modifications manuelles par
+                            comparaison avec Git</li>
+                        <li><strong>Modèle App-of-apps :</strong> pilotage de toutes les instances depuis un seul
+                            tableau de bord</li>
+                    </ul>
+                    <p class="small hl-red" style="margin-top:20px;">Avec Swarm : pas d'équivalent. Les déploiements
+                        sont impératifs
+                        (<code>docker stack deploy</code>) — aucune réconciliation en continu.</p>
+                </section>
+
+                <section>
+                    <h3>Monitoring &amp; observabilité</h3>
+                    <ul>
+                        <li><span class="hl-blue">Prometheus + Grafana</span> — intégrés à l'écosystème K8s, collectent
+                            les métriques de chaque pod automatiquement</li>
+                        <li><strong>CRD ServiceMonitor :</strong> le chart Helm peut fournir la configuration de
+                            supervision en même temps que l'application</li>
+                        <li><strong>Alerting :</strong> règles d'alerte Prometheus pour la mémoire GeoServer, la santé
+                            Elasticsearch, les connexions BDD…</li>
+                        <li><strong>Agrégation de logs :</strong> Stack Loki / EFK avec intégration native K8s (labels
+                            de pods, namespaces)</li>
+                    </ul>
+                    <p class="small">Docker Swarm a un basique <code>docker service logs</code> — <span
+                            class="hl-red">pas de pipeline de métriques natif, ni alertes, ni dashboards de base</span>.
+                    </p>
+                </section>
+
+                <section>
+                    <h3>CronJobs</h3>
+                    <p>Kubernetes possède une ressource <strong>CronJob native</strong>. Notre chart Helm l'utilise :
+                    </p>
+                    <pre><code class="language-yaml"># geonetwork/housekeeping/clean-harvester-logs.yaml
+kind: CronJob
+spec:
+  schedule: "0 2 * * *"    # every day at 2am
+  jobTemplate:
+    spec:
+      containers:
+        - name: clean-harvester-logs
+          image: ...
+
+# extra/cronjob-fix-permissions-pvc.yaml
+kind: CronJob
+spec:
+  schedule: "*/5 * * * *"  # every 5 minutes</code></pre>
+                    <p class="small hl-red">Docker Swarm n'a <strong>pas d'équivalent aux CronJobs</strong>. Il faudrait
+                        un démon cron externe ou un conteneur sidecar avec <code>cron</code> à l'intérieur.</p>
+                </section>
+
+                <section>
+                    <h3>Health checks — liveness, readiness, startup</h3>
+                    <p>Kubernetes fournit <strong>3 types</strong> de sondes (probes) — notre chart Helm les utilise à
+                        travers <strong>15+ déploiements</strong> :
+                    </p>
+                    <div class="two-col">
+                        <div class="col col-helm">
+                            <h4 style="color:var(--helm-blue);">Kubernetes (Chart Helm)</h4>
+                            <pre><code class="language-yaml"># 3 sondes distinctes par conteneur
+livenessProbe:      # redémarre si planté
+  httpGet:
+    path: /geoserver/web
+    port: 8080
+startupProbe:       # délai de démarrage (app lourde)
+  httpGet:
+    path: /geoserver/web
+  failureThreshold: 30
+readinessProbe:     # coupe le trafic si surchargé
+  httpGet:
+    path: /geoserver/web</code></pre>
+                        </div>
+                        <div class="col col-swarm">
+                            <h4 style="color:var(--c2c-orange);">Docker Swarm</h4>
+                            <pre><code class="language-yaml"># 1 healthcheck générique
+healthcheck:
+  test: curl -f http://localhost:8080
+  interval: 30s
+  timeout: 10s
+  retries: 3
+# Pas de concept de readiness (trafic routé)
+# Pas de délai de grâce au démarrage (startup)
+# Pas de contrôle sur le routage du trafic</code></pre>
+                        </div>
+                    </div>
+                    <p class="small">Les sondes K8s contrôlent le <strong>routage du trafic</strong> (readiness) et la
+                        <strong>politique de redémarrage</strong> (liveness) séparément. Docker Swarm n'a qu'un seul
+                        healthcheck — il passe ou il échoue.
+                    </p>
+                </section>
+
+                <section>
+                    <h3>Init containers</h3>
+                    <p>Notre chart Helm utilise des <strong>initContainers dans 13 déploiements</strong> pour exécuter
+                        des tâches préparatoires avant le démarrage de l'app principale :</p>
+                    <pre><code class="language-yaml"># Example: geoserver waits for datadir to be populated
+initContainers:
+  - name: bootstrap-datadir
+    image: georchestra/datadir:latest
+    command: ["rsync", "-av", "/etc/georchestra/", "/mnt/geoserver_datadir/"]
+    volumeMounts:
+      - mountPath: /mnt/geoserver_datadir
+        name: geoserver-datadir</code></pre>
+                    <ul class="small">
+                        <li><span class="hl-blue">K8s :</span> les initContainers s'exécutent <strong>avant</strong> le
+                            conteneur principal — ordre séquentiel garanti</li>
+                        <li><span class="hl-red">Swarm :</span> pas de concept d'initContainer — les contournements
+                            incluent des scripts d'entrypoint ou un <code>depends_on</code> avec
+                            <code>condition: service_healthy</code> (très limité)
+                        </li>
+                    </ul>
+                </section>
+
+                <section>
+                    <h3>Plus de fonctionnalités K8s sans équivalent Swarm</h3>
+                    <ul class="small">
+                        <li>🔒 <strong>RBAC &amp; namespaces :</strong> isoler les instances — contrôle d'accès par
+                            instance, quotas de ressources, policies réseau</li>
+                        <li>🔄 <strong>Rolling updates :</strong> <code>maxUnavailable</code>, <code>maxSurge</code>,
+                            historique des révisions — Swarm met à jour unitairement et brutalement chaque service</li>
+                        <li>📦 <strong>ConfigMaps &amp; Secrets mutables :</strong> mettre à jour le paramétrage sans
+                            redéployer — les secrets Swarm sont <em>immuables</em></li>
+                        <li>🌐 <strong>Contrôleurs Ingress :</strong> cert-manager, TLS auto, routage basé sur les
+                            chemins — Swarm a besoin d'un reverse proxy externe</li>
+                    </ul>
+                </section>
+
+                <section>
+                    <h3>Nous avons déjà créé des charts Helm pour tous ceux-ci</h3>
+                    <p class="small hl-muted" style="margin-bottom: 10px;">Chacun de ces composants possède déjà son
+                        chart Helm prêt pour la production.</p>
+                    <div style="display:flex; flex-wrap:wrap; gap:8px; align-content:flex-start;">
+                        <span class="chart-tag">acceptance-tests</span>
+                        <span class="chart-tag">apache-mod-mellon</span>
+                        <span class="chart-tag">apache-nas</span>
+                        <span class="chart-tag">airflow</span>
+                        <span class="chart-tag">cadastrapp</span>
+                        <span class="chart-tag">datadirsync</span>
+                        <span class="chart-tag">datahub</span>
+                        <span class="chart-tag">datakern</span>
+                        <span class="chart-tag">datagrandest-chatbot</span>
+                        <span class="chart-tag">gaia</span>
+                        <span class="chart-tag">geocontrib</span>
+                        <span class="chart-tag">georchestra</span>
+                        <span class="chart-tag">georchestra-backup-ldap</span>
+                        <span class="chart-tag">geoserver-datadir-sync</span>
+                        <span class="chart-tag">geoserver-lb</span>
+                        <span class="chart-tag">gn-tools-pipelines</span>
+                        <span class="chart-tag">grafana-reporter</span>
+                        <span class="chart-tag">maelstro</span>
+                        <span class="chart-tag">metadata-editor</span>
+                        <span class="chart-tag">mviewer</span>
+                        <span class="chart-tag">mviewerstudio</span>
+                        <span class="chart-tag">opendata-ogc-features</span>
+                        <span class="chart-tag">pgbouncer</span>
+                        <span class="chart-tag">rclone</span>
+                        <span class="chart-tag">sdi-consistence-check</span>
+                        <span class="chart-tag">sftp</span>
+                        <span class="chart-tag">superset</span>
+                        <span class="chart-tag">vrt-bot</span>
+                        <span class="chart-tag">wireproxy</span>
+                    </div>
+                    <p class="small hl-red" style="margin-top:12px;">Passer sur Swarm signifie <strong>que nous devons
+                            réimplementer toutes ces Helm charts pour Docker Swarm</strong>.</p>
+                </section>
+            </section>
+
+            <!-- ========== PROJECT STRUCTURE ========== -->
+            <section>
+                <section class="section-title"
+                    data-background-gradient="radial-gradient(circle at 60% 40%, rgba(255,106,0,0.08), transparent 55%)">
+                    <p class="section-number">04</p>
+                    <h2>Structure du Projet</h2>
+                    <p class="hl-muted" style="font-size:0.8em;">Comment le code est organisé — et pourquoi c'est
+                        important</p>
+                </section>
+
+                <section>
+                    <h3>Chart Helm : un dossier par composant</h3>
+                    <pre><code class="language-text">helm-georchestra/templates/
+├── geoserver/
+│   ├── geoserver-deployment.yaml
+│   ├── geoserver-svc.yaml
+│   ├── geoserver-datadir-pvc.yaml
+│   ├── geoserver-geodata-pvc.yaml
+│   └── geoserver-tiles-pvc.yaml
+├── geowebcache/
+│   ├── geowebcache-deployment.yaml
+│   ├── geowebcache-svc.yaml
+│   └── geowebcache-tiles-pvc.yaml
+├── geonetwork/
+│   ├── geonetwork-deployment.yaml
+│   ├── elasticsearch/
+│   │   ├── es-deployment.yaml
+│   │   └── es-secret.yaml
+│   └── housekeeping/
+│       └── clean-harvester-logs.yaml    ← CronJob
+├── cas/
+├── ldap/
+├── gateway/
+├── mapstore/
+├── ... (21 component folders total)</code></pre>
+                    <p class="small hl-green">Chaque composant est <strong>autonome</strong> : déploiement, service,
+                        PVC, secrets, tout dans un dossier nommé. Facile à naviguer, à relire et à modifier
+                        indépendamment.</p>
+                </section>
+
+                <section>
+                    <h3>Docker Swarm : tout dans un seul fichier</h3>
+                    <pre><code class="language-text">georchestra-docker-swarm/
+├── docker-compose.yml          ← 358 lignes, TOUS les services
+├── envs/
+│   ├── .envs-common
+│   ├── .envs-hosts
+│   ├── .envs-database-georchestra
+│   ├── .envs-database-datafeeder
+│   └── ... (liste à plat de fichiers d'env)
+├── config/                     ← dossier de configuration partagé
+└── secrets/                    ← fichiers de secrets</code></pre>
+                    <ul class="small">
+                        <li>Tous les services (gateway, geoserver, geonetwork, ldap, cas, mapstore…) sont dans
+                            <strong>un fichier monolithique</strong>
+                        </li>
+                        <li>Pas de séparation claire
+                        </li>
+                        <li>Les fichiers d'environnement sont <strong>à plat</strong>
+                            (<code>.envs-database-georchestra</code>) — aucune organisation par composant</li>
+                    </ul>
+                </section>
+
+                <section>
+                    <h3>Suggestions pour le projet Swarm</h3>
+                    <p class="small">Si nous continuons avec Docker Swarm, nous devrions structurer davantage :</p>
+                    <ul class="small">
+                        <li>🗂️ <strong>Scinder le <code>docker-compose.yml</code></strong> en un fichier par composant
+                            (<code>geoserver/docker-compose.geoserver.yml</code>) — faire un
+                            <code>docker compose -f</code> pour tout fusionner au déploiement
+                        </li>
+                        <li>📁 <strong>Organiser les fichiers env par composant :</strong> <code>geoserver/envs/</code>
+                            au lieu d'un dossier <code>envs/.envs-*</code> à plat</li>
+                        <li>📝 <strong>Ajouter un README par composant</strong> documentant à quoi il sert et ce qui est
+                            personnalisable</li>
+                        <li>🏷️ <strong>Conventions de nommage claires :</strong> calquer la structure du chart Helm
+                            pour garder nos repères</li>
+                        <li>🔧 <strong>Extraire les motifs répétés :</strong> utiliser les extensions <code>x-</code> de
+                            Compose pour la config partagée</li>
+                    </ul>
+                </section>
+            </section>
+
+            <!-- ========== DOCKER SWARM SPECIFIC ========== -->
+            <section>
+                <section class="section-title"
+                    data-background-gradient="radial-gradient(circle at 50% 50%, rgba(234,179,8,0.08), transparent 50%)">
+                    <p class="section-number">05</p>
+                    <h2>Pièges spécifiques à Docker Swarm</h2>
+                </section>
+
+                <section>
+                    <h3>Secrets et configurations immuables</h3>
+                    <p>Dans Swarm, les secrets sont <strong>immuables</strong>. Pour en "mettre un à jour" :</p>
+                    <pre><code class="language-bash"># 1. Créer un nouveau secret avec un nouveau nom
+echo "new-password" | docker secret create slapd_password_v2 -
+
+# 2. Mettre à jour TOUT service l'utilisant
+docker service update \
+  --secret-rm slapd_password \
+  --secret-add source=slapd_password_v2,target=slapd_password \
+  georchestra_ldap</code></pre>
+                    <p class="small">Dans le Compose Swarm, les secrets sont liés à un nom de fichier :</p>
+                    <pre><code class="language-yaml">secrets:
+  slapd_password:
+    file: ./secrets/slapd_password.txt    # l'upstream peut changer ce nom</code></pre>
+                    <p class="small">Si nous renommons ou restructurons des secrets en amont, <span class="hl-red">un
+                            oubli lors de la fusion d'une instance peut casser silencieusement le service LDAP</span>.
+                    </p>
+                </section>
+
+                <section>
+                    <h3>Surprises de <code>docker stack deploy</code></h3>
+                    <ul>
+                        <li><strong>Pas de flag <code>--atomic</code> :</strong> les mises à jour partielles peuvent
+                            laisser la stack dans un état mixte</li>
+                        <li><strong>Pas de détection de dérive (drift) :</strong> si quelqu'un lance
+                            <code>docker service update</code> manuellement, le fichier Compose est désormais
+                            désynchronisé de la réalité
+                        </li>
+                    </ul>
+                    <blockquote>Avec Helm, <code>helm get manifest</code> dit toujours la vérité. Avec Swarm, l'état
+                        d'exécution réel peut diverger silencieusement des fichiers compose.</blockquote>
+                </section>
+            </section>
+
+            <!-- ========== WHAT WE GAIN ========== -->
+            <section>
+                <section class="section-title"
+                    data-background-gradient="radial-gradient(circle at 70% 40%, rgba(34,197,94,0.08), transparent 50%)">
+                    <p class="section-number">06</p>
+                    <h2>Ce que nous <span class="hl-green">Gagnons</span></h2>
+                    <p class="hl-muted" style="font-size:0.8em;">Soyons honnêtes sur les avantages</p>
+                </section>
+
+                <section>
+                    <h3>Avantages de Docker Swarm + Meld / git merge</h3>
+                    <ul>
+                        <li><span class="hl-green">✓ Barrière à l'entrée basse :</span> Docker Compose est plus simple
+                            que Helm + K8s</li>
+                        <li><span class="hl-green">✓ Liberté totale :</span> aucune contrainte de template, modification
+                            libre</li>
+                        <li><span class="hl-green">✓ Fichiers lisibles :</span> pur YAML, pas de syntaxe Go complexe
+                        </li>
+                        <li><span class="hl-green">✓ Légèreté :</span> Swarm est intégré à Docker, pas de Control Plane
+                        </li>
+                    </ul>
+                </section>
+
+                <section>
+                    <h3>Comparaison de lisibilité</h3>
+                    <div class="two-col">
+                        <div class="col col-swarm">
+                            <h4 style="color:var(--c2c-orange);">Swarm : pur YAML ✓</h4>
+                            <pre><code class="language-yaml">geoserver:
+  image: georchestra/geoserver:latest
+  volumes:
+    - ./config:/etc/georchestra
+    - geoserver_datadir:/mnt/geoserver_datadir
+  env_file:
+    - ./envs/.envs-database-georchestra</code></pre>
+                        </div>
+                        <div class="col col-helm">
+                            <h4 style="color:var(--helm-blue);">Helm : Go templates</h4>
+                            <pre><code class="language-yaml">image: {{ include "georchestra.webappImage" $webapp }}
+volumeMounts:
+  - mountPath: /etc/georchestra
+    name: georchestra-datadir
+  {{- if $webapp.extra_volumeMounts }}
+    {{ $webapp.extra_volumeMounts | toYaml | nindent 10 }}
+  {{- end }}</code></pre>
+                        </div>
+                    </div>
+                    <p class="small">Le docker-compose Swarm est <strong>immédiatement lisible</strong> par quiconque
+                        connaît Docker. Les templates Helm exigent d'apprendre la syntaxe Go text/template.</p>
+                </section>
+            </section>
+
+            <!-- ========== FULL COMPARISON TABLE ========== -->
+            <section>
+                <section class="section-title"
+                    data-background-gradient="radial-gradient(circle at 50% 50%, rgba(255,106,0,0.06), transparent 50%)">
+                    <p class="section-number">07</p>
+                    <h2>Comparaison Complète</h2>
+                </section>
+
+                <section>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Dimension</th>
+                                <th style="color:var(--helm-blue);">Chart Helm (templating)</th>
+                                <th style="color:var(--c2c-orange);">Docker Swarm (fork + Meld / merge)</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td><strong>Création d'instance</strong></td>
+                                <td><code>values.yaml</code> (~50 lignes)</td>
+                                <td>Fork du dépôt complet (500+ lignes)</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Rebasage upstream</strong></td>
+                                <td><code>helm upgrade</code> — automatique</td>
+                                <td>Meld / git merge — manuel par fork</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Rollback</strong></td>
+                                <td>Atomique, une commande</td>
+                                <td>Par service, manuel</td>
+                            </tr>
+
+                            <tr>
+                                <td><strong>Lisibilité des configs</strong></td>
+                                <td>Go templates (complexe)</td>
+                                <td>Pur YAML (simple)</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Liberté de personnalisation</strong></td>
+                                <td>Limitée aux variables exposées</td>
+                                <td>Complète — modifiez n'importe quoi</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Compatibilité CI/CD</strong></td>
+                                <td>Totale (ArgoCD, FluxCD, etc.)</td>
+                                <td>Limitée (les conflits de fusion sont manuels)</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Risque de dérive (drift)</strong></td>
+                                <td>Faible — structure imposée</td>
+                                <td>Élevé — divergence organique</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Courbe d'apprentissage</strong></td>
+                                <td>Raide (Helm + K8s)</td>
+                                <td>Faible (Docker Compose)</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Coût d'infrastructure</strong></td>
+                                <td>Cluster Kubernetes requis</td>
+                                <td>N'importe quel serveur avec Docker</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </section>
+            </section>
+
+            <!-- ========== RECOMMENDATIONS ========== -->
+            <section>
+                <section class="section-title"
+                    data-background-gradient="radial-gradient(circle at 30% 60%, rgba(255,106,0,0.08), transparent 50%)">
+                    <p class="section-number">08</p>
+                    <h2>Points Clés (Takeaways)</h2>
+                </section>
+
+                <section>
+                    <h3>Quand l'approche Swarm + Meld a du sens</h3>
+                    <ul>
+                        <li><span class="hl-green">✓</span> <strong>Peu d'instances</strong> (≤ 3 forks) avec des mises
+                            à jour upstream infréquentes</li>
+                        <li><span class="hl-green">✓</span> Budget d'infrastructure très limité (pas de cluster K8s)
+                        </li>
+                    </ul>
+                </section>
+
+                <section>
+                    <h3>Quand cela devient douloureux</h3>
+                    <ul>
+                        <li><span class="hl-red">✗</span> <strong>Beaucoup d'instances</strong> (> 5 forks) — le travail
+                            de fusion croît linéairement par fork</li>
+                        <li><span class="hl-red">✗</span> Mises à jour upstream fréquentes — chacune déclenche N
+                            sessions de fusion manuelles</li>
+                        <li><span class="hl-red">✗</span> Besoin de <strong>traçabilité (audit trail)</strong> —
+                            "qu'est-ce qui a été déployé, quand et pourquoi ?"</li>
+                        <li><span class="hl-red">✗</span> Besoin de <strong>rollbacks sûrs</strong> — les incidents de
+                            production exigent un rétablissement rapide</li>
+                        <li><span class="hl-red">✗</span> Automatisation CI/CD GitOps — les conflits Meld / merge ne
+                            peuvent pas être automatisés dans une pipeline</li>
+                    </ul>
+                </section>
+
+                <section>
+                    <h3>Résumé : ce que nous perdons</h3>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Fonctionnalité perdue</th>
+                                <th>Impact</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td>Templating &amp; surcharges nettes</td>
+                                <td><span class="hl-red">Personnalisations invisibles</span> — noyées dans de gros
+                                    fichiers</td>
+                            </tr>
+                            <tr>
+                                <td>Synchros upstream indolores</td>
+                                <td><span class="hl-red">Effort manuel par fork</span> — propice aux erreurs</td>
+                            </tr>
+                            <tr>
+                                <td>Rollback de la stack complète</td>
+                                <td><span class="hl-red">Pas de récupération atomique</span> — manuel par service</td>
+                            </tr>
+
+                            <tr>
+                                <td>Scalabilité multi-clients</td>
+                                <td><span class="hl-red">Croissance linéaire de l'effort</span> par client</td>
+                            </tr>
+                            <tr>
+                                <td>CI/CD &amp; GitOps</td>
+                                <td><span class="hl-red">Impossible d'automatiser</span> le workflow Meld / git merge
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </section>
+            </section>
+
+            <!-- ========== DOCKER COMPOSE TEMPLATING ========== -->
+            <section>
+                <section class="section-title"
+                    data-background-gradient="radial-gradient(circle at 60% 40%, rgba(36,150,237,0.1), transparent 55%)">
+                    <p class="section-number">09</p>
+                    <h2>Pourrait-on faire du <span class="hl-orange">Templating</span> sous Docker Compose ?</h2>
+                    <p class="hl-muted" style="font-size:0.8em;">Helm n'est pas magique — mais le reproduire sous Swarm
+                        nécessite d'assembler plusieurs alternatives imparfaites</p>
+                </section>
+
+                <section>
+                    <h3>Les options — du natif à l'externe</h3>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>#</th>
+                                <th>Mécanisme</th>
+                                <th>Natif ?</th>
+                                <th>Supporte la logique ?</th>
+                                <th>Passe à l'échelle (N forks) ?</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td>1</td>
+                                <td>Interpolation de variables d'environnement</td>
+                                <td class="hl-green">✓ Oui</td>
+                                <td class="hl-red">✗ Valeurs seules</td>
+                                <td class="hl-orange">Partiel</td>
+                            </tr>
+                            <tr>
+                                <td>2</td>
+                                <td>Ancres YAML &amp; champs d'extension</td>
+                                <td class="hl-green">✓ Oui</td>
+                                <td class="hl-red">✗ Copier-coller seul</td>
+                                <td class="hl-red">✗ Même fichier uniquement</td>
+                            </tr>
+                            <tr>
+                                <td>3</td>
+                                <td>Bloc <code>include</code></td>
+                                <td class="hl-orange">Compose v2.20+</td>
+                                <td class="hl-red">✗ Non</td>
+                                <td class="hl-orange">Modulaire, pas paramétrique</td>
+                            </tr>
+                            <tr>
+                                <td>4</td>
+                                <td>Surcharges / fusion de fichiers</td>
+                                <td class="hl-green">✓ Oui</td>
+                                <td class="hl-red">✗ Non</td>
+                                <td class="hl-orange">Partiel</td>
+                            </tr>
+                            <tr>
+                                <td>5</td>
+                                <td>Outils externes (envsubst, Gomplate, ytt…)</td>
+                                <td class="hl-red">✗ Dép. externe</td>
+                                <td class="hl-green">✓ Logique complète</td>
+                                <td class="hl-green">✓ Oui</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </section>
+
+                <section>
+                    <h3>1 · Variables d'environnement <span class="badge badge-warn">natif</span></h3>
+                    <pre><code class="language-yaml">services:
+  geoserver:
+    image: georchestra/geoserver:${GEOSERVER_TAG:-latest}
+    deploy:
+      resources:
+        limits:
+          memory: ${GEOSERVER_MEMORY:-2g}</code></pre>
+                    <div class="two-col" style="margin-top:10px;">
+                        <div class="col">
+                            <p class="small hl-green">✓ Aucun outil externe supplémentaire<br>✓ Fonctionne nativement
+                                avec les fichiers <code>.env</code></p>
+                        </div>
+                        <div class="col">
+                            <p class="small hl-red">✗ Valeurs uniquement — pas de conditions, pas de boucles<br>✗ Ne
+                                peut pas activer/désactiver des services entiers<br>✗ Prolifération de variables à
+                                travers de nombreux fichiers <code>.env</code></p>
+                        </div>
+                    </div>
+                </section>
+
+                <section>
+                    <h3>2 · Ancres YAML <span class="badge badge-warn">natif</span></h3>
+                    <pre><code class="language-yaml">x-java-defaults: &amp;java-defaults
+  restart: always
+  volumes:
+    - ./config:/etc/georchestra
+
+services:
+  geoserver:
+    image: georchestra/geoserver:latest
+    &lt;&lt;: *java-defaults        # injecte le bloc ci-dessus
+  console:
+    image: georchestra/console:latest
+    &lt;&lt;: *java-defaults</code></pre>
+                    <p class="small hl-red" style="margin-top:10px;">✗ Réduit la répétition <em>au sein</em> d'un
+                        fichier unique — n'aide absolument pas avec les variations par instance entre les différents
+                        forks.</p>
+                </section>
+
+                <section>
+                    <h3>3 · <code>include</code> &amp; 4 · Surcharges <span class="badge badge-warn">natif</span></h3>
+                    <div class="two-col">
+                        <div class="col">
+                            <h4 style="color:var(--c2c-orange-light);">include (fichiers modulaires)</h4>
+                            <pre><code class="language-yaml">include:
+  - ./base/database.yml
+  - ./base/ldap.yml
+services:
+  geoserver:
+    image: georchestra/geoserver:${TAG}</code></pre>
+                            <p class="small hl-muted">Scinde un gros fichier. Pas de paramétrage inter-fichiers.</p>
+                        </div>
+                        <div class="col">
+                            <h4 style="color:var(--c2c-orange-light);">Surcharges (superposition)</h4>
+                            <pre><code class="language-bash">docker compose \
+  -f docker-compose.base.yml \
+  -f docker-compose.instanceA.yml \
+  up -d</code></pre>
+                            <p class="small hl-muted">Le plus proche du <code>values.yaml</code> — mais pas de
+                                pas d'aperçu du rendu final avant application.</p>
+                        </div>
+                    </div>
+                </section>
+
+                <section>
+                    <h3>5 · Outils de templating externes <span class="badge badge-lose">non natif</span></h3>
+                    <div class="two-col">
+                        <div class="col col-helm">
+                            <h4 style="color:var(--helm-blue);">Ce que vous gagnez</h4>
+                            <ul class="small" style="line-height:1.8;">
+                                <li><strong>envsubst</strong> — simple substitution de variables</li>
+                                <li><strong>Gomplate / Jinja2</strong> — conditions <code>if/else</code>, boucles</li>
+                                <li><strong>ytt</strong> — templating conscient du YAML (pas que du texte)</li>
+                                <li><a href="https://github.com/sam-ruff/composer-rust"
+                                        style="color:var(--c2c-orange-light);">composer-rust</a> — comme Helm mais pour
+                                    Compose
+                                </li>
+                            </ul>
+                        </div>
+                        <div class="col col-swarm">
+                            <h4 style="color:var(--c2c-orange);">Ce que vous n'avez toujours pas</h4>
+                            <ul class="small" style="line-height:1.8;">
+                                <li>Pas d'historique de publication (release) ou de sémantique de rollback</li>
+                                <li>Pas de <code>helm diff</code> / dry-run (comparaison à sec)</li>
+                            </ul>
+                        </div>
+                    </div>
+                    <blockquote style="margin-top:10px;">
+                        <strong>composer-rust</strong> : 5 contributeurs vs <strong>815 contributeurs</strong> pour Helm
+                        —
+                        infiniment moins éprouvé en production.
+                    </blockquote>
+                </section>
+
+                <section>
+                    <h3>Templating Compose vs Helm — résumé</h3>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Fonctionnalité</th>
+                                <th style="color:var(--helm-blue);">Helm</th>
+                                <th style="color:var(--c2c-orange);">Docker Compose (meilleur cas)</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td>Surcharges par instance</td>
+                                <td class="hl-green">✓ <code>values.yaml</code></td>
+                                <td class="hl-orange">Partiel — variables d'env + fichiers d'override</td>
+                            </tr>
+                            <tr>
+                                <td>Logique conditionnelle (activer un service)</td>
+                                <td class="hl-green">✓ Natif via Go templates</td>
+                                <td class="hl-red">✗ Outil externe requis</td>
+                            </tr>
+                            <tr>
+                                <td>Validation de schéma / type des valeurs</td>
+                                <td class="hl-green">✓ <code>values.schema.json</code></td>
+                                <td class="hl-red">✗ Aucune</td>
+                            </tr>
+                            <tr>
+                                <td>Aperçu à sec / diff avant d'appliquer</td>
+                                <td class="hl-green">✓ <code>helm diff</code></td>
+                                <td class="hl-red">✗ Aucun</td>
+                            </tr>
+                            <tr>
+                                <td>Rollback vers une révision précédente</td>
+                                <td class="hl-green">✓ <code>helm rollback</code></td>
+                                <td class="hl-red">✗ Revert git manuel + redéploiement</td>
+                            </tr>
+                            <tr>
+                                <td>Communauté &amp; écosystème</td>
+                                <td class="hl-green">✓ 815 contributeurs, soutenu par CNCF</td>
+                                <td class="hl-red">composer-rust : 5 contributeurs</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </section>
+            </section>
+
+        </div>
+    </div>
+
+    <!-- Reveal.js Scripts -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/reveal.js/4.6.1/reveal.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/reveal.js/4.6.1/plugin/highlight/highlight.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/reveal.js/4.6.1/plugin/notes/notes.min.js"></script>
+    <script>
+        Reveal.initialize({
+            hash: true,
+            slideNumber: 'c/t',
+            width: 1280,
+            height: 800,
+            margin: 0.02,
+            center: false,
+            transition: 'slide',
+            transitionSpeed: 'default',
+            plugins: [RevealHighlight, RevealNotes]
+        });
+    </script>
+</body>
+
+</html>
