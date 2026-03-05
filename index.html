@@ -572,15 +572,20 @@ helm upgrade georchestra helm-georchestra/ \
 
                 <section>
                     <h3>Meld / git merge: per-fork, manual</h3>
-                    <pre><code class="language-text">For each instance fork (Instance A, Instance B, Instance C...):
-  1. Open Meld (or run git merge) against upstream docker-compose.yml
-  2. For each change, decide: accept / reject / adapt
-  3. Check every file in envs/ for new variables
-  4. Check config/ directory for new config files
-  5. Resolve any merge conflicts
-  6. Test. Commit. Move to next instance.</code></pre>
-                    <p class="small hl-red">With 5 instances × docker-compose.yml × env files = <strong>manual
-                            merge sessions per upstream change</strong>.</p>
+                    <p class="small hl-muted" style="margin-bottom: 10px;">For <em>each</em> instance fork (Instance A,
+                        Instance B, Instance C…):</p>
+                    <ol class="small" style="line-height: 1.8;">
+                        <li>Open <strong>Meld</strong> (or run <code>git merge</code>) against upstream
+                            <code>docker-compose.yml</code></li>
+                        <li>For <strong>each changed line</strong>, decide: <span class="hl-green">accept</span> / <span
+                                class="hl-red">reject</span> / adapt</li>
+                        <li>Inspect every file in <code>envs/</code> for <strong>new or modified variables</strong></li>
+                        <li>Inspect <code>config/</code> directory for <strong>new config files</strong></li>
+                        <li>Resolve any <span class="hl-red">merge conflicts</span> manually</li>
+                        <li>Test. Commit. <span class="hl-muted">→ Move to next instance.</span></li>
+                    </ol>
+                    <p class="small hl-red" style="margin-top: 14px;">With 5 instances × <code>docker-compose.yml</code>
+                        × env files = <strong>dozens of manual merge sessions per upstream change</strong>.</p>
                 </section>
 
                 <section>
