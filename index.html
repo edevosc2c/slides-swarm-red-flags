@@ -360,12 +360,12 @@
                                 merge</strong>.</span>
                     </li>
                 </ul>
-                <p style="margin-top:16px;"><span class="hl-muted small"><strong>Note:</strong> we maintain
-                        <em>both</em> the upstream Helm chart and the upstream Docker Swarm repo — so we know every
-                        upstream change. The question is how efficiently we propagate those changes to each
-                        instance.</span></p>
-                <p style="margin-top:12px;"><strong>This presentation:</strong> an honest look at what features we <span
-                        class="hl-red">lose</span>, what we <span class="hl-green">gain</span>, and the concrete
+                <p class="small" style="margin-top:12px;"><span class="hl-muted"><strong>Note:</strong> we maintain
+                        <em>both</em> repos — so we know every upstream change. The question is how efficiently we
+                        propagate those changes to each instance.</span></p>
+                <p class="small" style="margin-top:8px;"><strong>This presentation:</strong> an honest look at what
+                    features we <span class="hl-red">lose</span>, what we <span class="hl-green">gain</span>, and the
+                    concrete
                     trade-offs with real geOrchestra examples.</p>
             </section>
 
@@ -556,7 +556,7 @@ georchestra:
 
                 <section>
                     <h3>Helm upgrade: one command per instance</h3>
-                    <pre><code class="language-bash"># We release chart v2.5.0 with new metadata-editor service
+                    <pre><code class="language-bash"># We release chart v2.5.0 with a new change
 # For Instance A:
 helm upgrade georchestra helm-georchestra/ \
   -f instances/instance-a/values.yaml \
@@ -850,20 +850,19 @@ initContainers:
 
                 <section>
                     <h3>More K8s features without Swarm equivalents</h3>
-                    <ul>
-                        <li>🔒 <strong>RBAC &amp; namespaces:</strong> isolate instances — per-instance access control,
+                    <ul class="small">
+                        <li>🔒 <strong>RBAC & namespaces:</strong> isolate instances — per-instance access control,
                             resource quotas, network policies</li>
-                        <li>📈 <strong>Horizontal Pod Autoscaler (HPA):</strong> auto-scale GeoServer replicas based on
-                            CPU/memory — Swarm only has manual <code>replicas: N</code></li>
-                        <li>🔄 <strong>Rolling updates with fine control:</strong> <code>maxUnavailable</code>,
-                            <code>maxSurge</code>, revision history — Swarm updates are all-or-nothing per service
+                        <li>📈 <strong>HPA (auto-scaling):</strong> auto-scale GeoServer replicas on CPU/memory — Swarm
+                            only has manual <code>replicas: N</code></li>
+                        <li>🔄 <strong>Rolling updates:</strong> <code>maxUnavailable</code>, <code>maxSurge</code>,
+                            revision history — Swarm is all-or-nothing per service</li>
+                        <li>📦 <strong>ConfigMaps & mutable Secrets:</strong> update configs without redeploying — Swarm
+                            secrets are <em>immutable</em></li>
+                        <li>🌐 <strong>Ingress controllers:</strong> cert-manager, automatic TLS, path-based routing —
+                            Swarm needs an external reverse proxy</li>
+                        <li>🔗 <strong>Service mesh:</strong> mTLS between services, traffic shaping, canary deployments
                         </li>
-                        <li>📦 <strong>ConfigMaps &amp; mutable Secrets:</strong> update configs without redeploying —
-                            Swarm secrets are <em>immutable</em></li>
-                        <li>🌐 <strong>Ingress controllers:</strong> cert-manager, automatic TLS, path-based routing
-                            rules — Swarm needs an external reverse proxy</li>
-                        <li>🔗 <strong>Service mesh (Istio/Linkerd):</strong> mTLS between services, traffic shaping,
-                            canary deployments</li>
                     </ul>
                 </section>
 
@@ -971,27 +970,22 @@ initContainers:
 
                 <section>
                     <h3>Suggestions for the Swarm project</h3>
-                    <p>If we proceed with Docker Swarm, we should improve the structure:</p>
-                    <ul>
-                        <li>🗂️ <strong>Split <code>docker-compose.yml</code></strong> into per-component files:<br>
-                            <code class="small">geoserver/docker-compose.geoserver.yml</code>, <code
-                                class="small">geonetwork/docker-compose.geonetwork.yml</code><br>
-                            <span class="hl-muted small">Use <code>docker compose -f</code> to merge them at deploy
-                                time</span>
-                        </li>
-                        <li>📁 <strong>Organize env files by component:</strong><br>
-                            <code class="small">geoserver/envs/.envs-geoserver</code> instead of flat <code
-                                class="small">envs/.envs-*</code>
-                        </li>
+                    <p class="small">If we proceed with Docker Swarm, we should improve the structure:</p>
+                    <ul class="small">
+                        <li>🗂️ <strong>Split <code>docker-compose.yml</code></strong> into per-component files
+                            (<code>geoserver/docker-compose.geoserver.yml</code>) — use <code>docker compose -f</code>
+                            to merge at deploy</li>
+                        <li>📁 <strong>Organize env files by component:</strong> <code>geoserver/envs/</code> instead of
+                            flat <code>envs/.envs-*</code></li>
                         <li>📝 <strong>Add a README per component</strong> documenting what it does and what's
                             customizable</li>
-                        <li>🏷️ <strong>Use clear naming conventions:</strong> match the Helm chart structure where
-                            possible for familiarity</li>
-                        <li>🔧 <strong>Extract common patterns:</strong> use <code>extension fields</code>
-                            (<code>x-</code>) in Compose for shared config (healthchecks, deploy labels)</li>
+                        <li>🏷️ <strong>Clear naming conventions:</strong> match the Helm chart structure for
+                            familiarity</li>
+                        <li>🔧 <strong>Extract common patterns:</strong> use Compose <code>x-</code> extension fields
+                            for shared config</li>
                     </ul>
-                    <p class="small">This won't give us templating, but at least makes the project <strong>navigable and
-                            maintainable</strong>.</p>
+                    <p class="xsmall">This won't give us templating, but at least makes the project <strong>navigable
+                            and maintainable</strong>.</p>
                 </section>
             </section>
 
